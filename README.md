@@ -1,1 +1,41 @@
-# Korea
+# Gnouf in Korea · MVP technique
+
+## Lancer en local
+
+Décompresser complètement le dossier. Avec Node.js 24, ouvrir un terminal dans gnouf et exécuter `node local.mjs`, ou utiliser Demarrer-Windows.cmd sur Windows. Ouvrir http://127.0.0.1:4173/ sur ce même ordinateur. Ctrl+C arrête le serveur. Depuis un clone du dépôt, effectuer d’abord `npm ci` et `npm run build` pour générer dist. Garder la même adresse et le même navigateur pour retrouver les données. Ne pas réutiliser cette adresse pour un autre projet sans sauvegarde.
+
+Pour tester une modification, arrêter le serveur, installer les dépendances une fois avec npm ci, exécuter npm run build puis node local.mjs. Fermer tous les onglets de l’ancienne version après une première visite pour permettre au nouveau service worker de prendre la main, puis rouvrir. Ne pas effacer les données du site. Voir docs/Recette.md.
+
+## Essai local
+Node 24 et npm. Depuis le dossier contenant package.json, exécuter dans l’ordre
+
+```sh
+npm ci
+npm test
+npm run build
+npm run preview
+```
+
+Ouvrir l’URL locale indiquée. Pour travailler avec rechargement instantané, utiliser npm run dev. Le service worker est activé uniquement dans la version compilée. Le dossier dist inclus se sert aussi avec un serveur HTTP local. Ne pas lancer index.html par double-clic.
+
+Pour le parcours automatisé, après compilation, utiliser npx playwright install chromium puis npm run test:mobile. Playwright utilise les ports 4173 et 4174 sur 127.0.0.1. La variable CHROME permet de désigner un exécutable Chromium existant.
+
+## Choix de conception
+- Profil et Quêtes, réglages par engrenage. Une figurine 3D prérendue avec trois réactions, un décor fixe, neuf tampons calculés. Aucun message d’accueil, calendrier, suivi GPS, pénalité ou compte.
+- Les 25 fiches de public/catalogue.json servent uniquement aux essais. Modifier cette source, conserver les identifiants et augmenter version à chaque publication. La compilation copie le catalogue dans src/base.json pour le premier démarrage. Au lancement, une version distante valide plus récente remplace les suggestions. Les anciennes sont archivées et leurs souvenirs restent accessibles. Les identifiants me- des créations personnelles sont indépendants.
+- Une quête peut avoir plusieurs expériences, datées manuellement. XP créditée une fois sur la base de la première visite, bonus cumulés par présence sur au moins un souvenir. Photos +30 %, lieu +20 %, note sur 20 +20 %, description +10 %. Une suppression recalcule les gains et peut faire perdre un niveau. Le nom seul suffit pour ajouter une envie. Les champs renseignés sur la suggestion ne rapportent aucun bonus.
+- Choix provisoires à réévaluer avant départ : 10 / 20 / 40 / 80 / 120 XP, niveaux linéaires jusqu’à 528 XP (80 % des 660 XP de base de l’échantillon). Ce seuil est fixe même si le catalogue grandit. Aucun objectif individuel obligatoire.
+- IndexedDB et photos JPEG réduites à 1440 px, sans limite de nombre par quête. La capacité du téléphone et la mémoire requise pour le ZIP limitent le volume. Ne pas utiliser comme seule copie des originaux. Les photos sont chargées à la consultation. Pas de synchronisation. ZIP non chiffré à conserver en privé. Le rappel s’affiche à l’ouverture après 15 jours de modifications non exportées. L’app connaît la génération du ZIP, pas son enregistrement effectif. Utiliser uniquement ses propres archives.
+- Cette première version ne lit pas les exports des anciennes maquettes HTML. Les gammes de prix, horaires et points d’intérêt ne sont pas un catalogue touristique vérifié.
+
+## Publication de test sur GitHub Pages
+Adresse prévue : https://cocoEce.github.io/Korea/ (respecter la majuscule). Le code source est sur main, la branche gh-pages contient uniquement le résultat compilé et .nojekyll. Dans Settings > Pages, sélectionner Deploy from a branch, gh-pages et / (root). Pour une nouvelle version, lancer npm ci, npm test et npm run build, puis mettre à jour gh-pages avec le contenu de dist et .nojekyll. Ne jamais déposer d’archives de souvenirs, photos personnelles ou données privées. Garder la même origine et le même chemin. Un changement d’adresse nécessite un export préalable puis une restauration. Ne placer aucune clé de cérémonie ou secret dans le code public.
+
+Sur iPhone, ouvrir l’URL HTTPS dans Safari, ajouter à l’écran d’accueil et ouvrir une première fois depuis cette icône en ligne. Vérifier « Mode hors ligne prêt » dans Réglages avant de couper Internet. Faire les essais et la saisie dans l’app installée. Les données d’un autre navigateur peuvent être séparées.
+
+## Recette avant cadeau
+- Tester l’installation puis la réouverture en mode avion sur un vrai iPhone.
+- Ajouter une quête recommandée et un souvenir antidaté, joindre plusieurs photos iPhone, tester 0/20 et 20/20.
+- Exporter dans Fichiers, vérifier le ZIP, restaurer sur une session de test puis comparer les photos et XP.
+- Tester un catalogue supérieur, une coupure réseau, un fichier corrompu et une saturation de stockage avec des données d’essai.
+- Conserver le seuil de niveau 30. La cérémonie, le QR privé et le bilan restent hors MVP.

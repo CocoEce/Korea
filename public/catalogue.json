@@ -1,0 +1,230 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "kr-000",
+      "name": "Goûter le bibimbap de Jeonju",
+      "city": "Jeonju",
+      "hint": "Jeonju",
+      "country": "Corée du Sud",
+      "c": 0,
+      "d": 2
+    },
+    {
+      "id": "kr-001",
+      "name": "Manger un hotteok",
+      "city": "",
+      "hint": "Galette fourrée au sucre brun",
+      "country": "Corée du Sud",
+      "c": 0,
+      "d": 0
+    },
+    {
+      "id": "kr-003",
+      "name": "Commander des tteokbokki",
+      "city": "",
+      "hint": "Gâteaux de riz en sauce",
+      "country": "Corée du Sud",
+      "c": 0,
+      "d": 0
+    },
+    {
+      "id": "kr-007",
+      "name": "Manger un jjajangmyeon",
+      "city": "",
+      "hint": "Nouilles à la sauce de haricots noirs",
+      "country": "Corée du Sud",
+      "c": 0,
+      "d": 1
+    },
+    {
+      "id": "kr-009",
+      "name": "Commander un bingsu au haricot rouge",
+      "city": "",
+      "hint": "Dessert glacé",
+      "country": "Corée du Sud",
+      "c": 0,
+      "d": 0
+    },
+    {
+      "id": "kr-010",
+      "name": "Visiter le palais Gyeongbokgung",
+      "city": "Séoul",
+      "hint": "Séoul",
+      "country": "Corée du Sud",
+      "c": 1,
+      "d": 1
+    },
+    {
+      "id": "kr-011",
+      "name": "Explorer le village de Gamcheon",
+      "city": "Busan",
+      "hint": "Busan",
+      "country": "Corée du Sud",
+      "c": 1,
+      "d": 2
+    },
+    {
+      "id": "kr-012",
+      "name": "Visiter le temple Bulguksa",
+      "city": "Gyeongju",
+      "hint": "Gyeongju",
+      "country": "Corée du Sud",
+      "c": 1,
+      "d": 2
+    },
+    {
+      "id": "kr-014",
+      "name": "Visiter la forteresse Hwaseong",
+      "city": "Suwon",
+      "hint": "Suwon",
+      "country": "Corée du Sud",
+      "c": 1,
+      "d": 1
+    },
+    {
+      "id": "kr-018",
+      "name": "Voir le pont de Woljeonggyo",
+      "city": "Gyeongju",
+      "hint": "Gyeongju",
+      "country": "Corée du Sud",
+      "c": 1,
+      "d": 2
+    },
+    {
+      "id": "kr-021",
+      "name": "Visiter le parc national de Bukhansan",
+      "city": "",
+      "hint": "Séoul et Gyeonggi",
+      "country": "Corée du Sud",
+      "c": 2,
+      "d": 2
+    },
+    {
+      "id": "kr-022",
+      "name": "Visiter le parc national de Seoraksan",
+      "city": "",
+      "hint": "Gangwon",
+      "country": "Corée du Sud",
+      "c": 2,
+      "d": 3
+    },
+    {
+      "id": "kr-023",
+      "name": "Visiter le parc national de Hallasan",
+      "city": "Jeju",
+      "hint": "Jeju",
+      "country": "Corée du Sud",
+      "c": 2,
+      "d": 3
+    },
+    {
+      "id": "kr-024",
+      "name": "Monter à la tour N Seoul à pied",
+      "city": "Séoul",
+      "hint": "Séoul · Namsan",
+      "country": "Corée du Sud",
+      "c": 2,
+      "d": 1
+    },
+    {
+      "id": "kr-028",
+      "name": "Explorer la forêt de Séoul",
+      "city": "Séoul",
+      "hint": "Séoul · Seoul Forest",
+      "country": "Corée du Sud",
+      "c": 2,
+      "d": 0
+    },
+    {
+      "id": "kr-030",
+      "name": "Goûter le lait banane de Binggrae",
+      "city": "",
+      "hint": "Banana Flavored Milk · bouteille ronde",
+      "country": "Corée du Sud",
+      "c": 3,
+      "d": 0
+    },
+    {
+      "id": "kr-031",
+      "name": "Tester un triangle de kimbap au thon mayo",
+      "city": "",
+      "hint": "Samgak gimbap · rayon frais",
+      "country": "Corée du Sud",
+      "c": 3,
+      "d": 0
+    },
+    {
+      "id": "kr-032",
+      "name": "Goûter les chips Honey Butter Chip",
+      "city": "",
+      "hint": "Haitai · miel et beurre",
+      "country": "Corée du Sud",
+      "c": 3,
+      "d": 0
+    },
+    {
+      "id": "kr-033",
+      "name": "Essayer un Shin Ramyun en bol",
+      "city": "",
+      "hint": "Nongshim · nouilles épicées",
+      "country": "Corée du Sud",
+      "c": 3,
+      "d": 0
+    },
+    {
+      "id": "kr-035",
+      "name": "Goûter une glace Melona au melon",
+      "city": "",
+      "hint": "Binggrae · rayon surgelé",
+      "country": "Corée du Sud",
+      "c": 3,
+      "d": 0
+    },
+    {
+      "id": "kr-040",
+      "name": "Assister à un match de baseball de la KBO",
+      "city": "",
+      "hint": "Championnat coréen · selon la saison",
+      "country": "Corée du Sud",
+      "c": 4,
+      "d": 2
+    },
+    {
+      "id": "kr-041",
+      "name": "Faire une bande photo chez Life4Cuts",
+      "city": "",
+      "hint": "Photomaton quatre poses",
+      "country": "Corée du Sud",
+      "c": 4,
+      "d": 0
+    },
+    {
+      "id": "kr-043",
+      "name": "Passer une séance dans un jjimjilbang",
+      "city": "",
+      "hint": "Bains et sauna coréens",
+      "country": "Corée du Sud",
+      "c": 4,
+      "d": 1
+    },
+    {
+      "id": "kr-045",
+      "name": "Assister à un concert de gugak",
+      "city": "",
+      "hint": "Musique traditionnelle coréenne",
+      "country": "Corée du Sud",
+      "c": 4,
+      "d": 2
+    },
+    {
+      "id": "kr-046",
+      "name": "Voir un film dans un cinéma coréen",
+      "city": "",
+      "hint": "Séance au choix",
+      "country": "Corée du Sud",
+      "c": 4,
+      "d": 1
+    }
+  ]
+}

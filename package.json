@@ -1,0 +1,40 @@
+{
+  "name": "gnouf",
+  "version": "1.0.0",
+  "description": "",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test tests/*.mjs",
+    "dev": "vite",
+    "build": "tsc && vite build && node precache.mjs",
+    "preview": "vite preview",
+    "prebuild": "node -e \"require('fs').copyFileSync('public/catalogue.json','src/base.json')\"",
+    "test:mobile": "playwright test"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@zip.js/zip.js": "^2.27.0",
+    "dexie": "^4.4.7",
+    "lucide-react": "^1.94.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "prettier": "^3.10.3"
+  },
+  "private": true
+}

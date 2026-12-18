@@ -1,0 +1,9 @@
+# Mission Codex — consolider le MVP Gnouf in Korea
+
+Travaille dans ce projet existant. Lis README.md, regarde docs/Gnouf-apercu.png puis examine src, les tests et le service worker. Préserve l’identité visuelle, le français et les données de l’utilisateur. Ne publie rien pendant cette passe. Ne génère aucune quête supplémentaire.
+
+1. Lance les tests, la compilation et la recette Playwright. Vérifie le chargement sous un sous-chemin GitHub Pages et un redémarrage hors ligne. Corrige tout échec reproductible.
+2. Priorité à la fiabilité des souvenirs. Teste les ZIP invalides, les photos manquantes, l’interruption d’import et une mise à jour pendant l’édition. Aucune erreur ne doit détruire la base. Renforce les protections de taille des imports, le traitement des gros volumes et les miniatures. Ajoute des tests de non-régression. Évite de perdre silencieusement une saisie si on change d’onglet.
+3. Vérifie les contrôles tactiles sur petits écrans et le clavier virtuel, notamment la note 0/20 et les dates manuelles. Les quêtes personnelles doivent pouvoir être créées, modifiées et supprimées sans réseau ni approbation. Garde le catalogue distant strictement séparé des souvenirs locaux. Vérifie la conservation d’une expérience répétée après suppression de l’autre.
+4. Prépare le suivi des événements XP par catégorie et chronologie de saisie avec migration testée, sans afficher de surnom. Distingue date vécue et instant de validation. Les futures évolutions aux niveaux 5, 10, 15, 20, 25, 30 utiliseront 70 % de la répartition des XP depuis le palier précédent et 30 % de la répartition historique. Reporter les illustrations personnalisées, la carte, les quêtes secrètes, le PDF et le déblocage final par QR.
+5. Termine par les commandes exécutées, résultats mesurés et points à valider sur iPhone réel. Ne prétends pas avoir testé un appareil si tu as uniquement émulé son écran.
