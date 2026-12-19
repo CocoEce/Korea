@@ -1,6 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { useState as state, useEffect, useRef } from "react";
 import {
+  Search,
+  X,
   Settings,
   UserRound,
   ListChecks,
@@ -28,6 +30,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import {
+  visitXP,
   cats,
   ledger,
   merge,
@@ -43,6 +46,7 @@ import {
 } from "./model";
 import { load, update, persist, image, download, resize, read } from "./store";
 import "./style.css";
+import { Memories } from "./memories";
 const today = () => {
   let t = new Date();
   return new Date(+t - t.getTimezoneOffset() * 60000)
@@ -79,7 +83,15 @@ function moment(q: Q, vs: V[]): V {
 }
 const toggle = (a: string[], i: string) =>
   a.includes(i) ? a.filter((x) => x !== i) : [...a, i];
-function Photo({ id, file }: { id: string; file?: Blob }) {
+function Photo({
+  id,
+  file,
+  onOpen,
+}: {
+  id: string;
+  file?: Blob;
+  onOpen?: () => void;
+}) {
   const [src, set] = state(""),
     [failed, fail] = state(false);
   const ref = useRef<HTMLButtonElement>(null);
@@ -122,6 +134,7 @@ function Photo({ id, file }: { id: string; file?: Blob }) {
       className="thumbPhoto"
       aria-label="Agrandir la photo"
       onClick={async () => {
+        if (onOpen) return onOpen();
         const blob = file || (await image(id));
         if (!blob) return;
         const u = URL.createObjectURL(blob);
@@ -155,11 +168,16 @@ function Photo({ id, file }: { id: string; file?: Blob }) {
 }
 let thumbQueue: Promise<void> = Promise.resolve();
 function App({ start }: { start: Data }) {
+  const [questSearch, QS] = state(false);
   const [recent, Recent] = state<Q | null>(null);
+  const [celebration, Celebrate] = state<{ name: string; xp: number } | null>(
+    null,
+  );
   const [d, set] = state(start),
     [tab, T] = state("Quêtes"),
     [c, C] = state(0),
     [filter, F] = state(0),
+    [envyCat, EC] = state(-1),
     [query, S] = state(""),
     [city, Y] = state(""),
     [dif, D] = state(""),
@@ -180,6 +198,10 @@ function App({ start }: { start: Data }) {
     timer.current = window.setTimeout(() => M(""), 3000);
   }
   const dirty = useRef(false);
+  const dataRef = useRef(d);
+  dataRef.current = d;
+  const formRef = useRef({ q, v });
+  formRef.current = { q, v };
   const [pending, Pending] = state<Data | null>(null);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -191,13 +213,60 @@ function App({ start }: { start: Data }) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
-  function go(t: string) {
-    if (
-      tab === "Édition" &&
-      dirty.current &&
-      !confirm("Quitter sans enregistrer cette saisie ?")
-    )
-      return;
+  useEffect(() => {
+    if (tab !== "Édition" || !dirty.current) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const flush = () => {
+      if (cancelled) return;
+      if (lock.current) {
+        timer = setTimeout(flush, 100);
+        return;
+      }
+      run(async () => {
+        const current = dataRef.current,
+          id = v?.id ?? q.id;
+        await commit(
+          {
+            ...current,
+            drafts: [
+              ...current.drafts.filter((x) => x.id !== id),
+              { id, quest: q, visit: v },
+            ],
+          },
+          blobs.current,
+        );
+        if (formRef.current.q === q && formRef.current.v === v)
+          dirty.current = false;
+      }, true);
+    };
+    timer = setTimeout(flush, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [q, v, tab]);
+  async function go(t: string) {
+    if (tab === "Édition" && dirty.current) {
+      while (lock.current)
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      const d = dataRef.current;
+      await run(async () => {
+        const id = v?.id ?? q.id;
+        await commit(
+          {
+            ...d,
+            drafts: [
+              ...d.drafts.filter((x) => x.id !== id),
+              { id, quest: q, visit: v },
+            ],
+          },
+          blobs.current,
+        );
+        dirty.current = false;
+      });
+      if (dirty.current) return;
+    }
     if (tab === "Édition") {
       blobs.current.clear();
       dirty.current = false;
@@ -207,10 +276,10 @@ function App({ start }: { start: Data }) {
     T(t);
     window.scrollTo(0, 0);
   }
-  async function run(f: () => Promise<void>) {
+  async function run(f: () => Promise<void>, quiet = false) {
     if (lock.current) return;
     lock.current = true;
-    B(true);
+    if (!quiet) B(true);
     try {
       await f();
     } catch (e) {
@@ -219,7 +288,7 @@ function App({ start }: { start: Data }) {
           (e instanceof Error ? e.message : "Vérifie le stockage disponible."),
       );
     } finally {
-      B(false);
+      if (!quiet) B(false);
       lock.current = false;
     }
   }
@@ -228,18 +297,30 @@ function App({ start }: { start: Data }) {
     added = new Map<string, Blob>(),
     replace = false,
   ) {
+    const prev = dataRef.current;
     const now = Date.now();
-    next = { ...next, changed: now, since: next.since || now };
+    const realized = new Set(next.visits.map((v) => v.q));
+    next = {
+      ...next,
+      stars: next.stars.filter((id) => !realized.has(id)),
+      tiers: next.tiers.map((t) => ({
+        ...t,
+        items: t.items.filter((x) => realized.has(x.q)),
+      })),
+      changed: now,
+      since: next.since || now,
+    };
     next = ledger(next, now);
-    await persist(d, next, added, replace);
+    await persist(prev, next, added, replace);
+    dataRef.current = next;
     set(next);
-    const delta = total(next) - total(d);
+    const delta = total(next) - total(prev);
     if (delta)
       tell(
         (delta > 0 ? "+" : "") +
           delta +
           " XP" +
-          (level(total(next)) > level(total(d))
+          (level(total(next)) > level(total(prev))
             ? " · Niveau " + level(total(next))
             : ""),
       );
@@ -312,15 +393,15 @@ function App({ start }: { start: Data }) {
     [Ticket, "Vie locale", count(4), 3, "sorties vécues"],
     [Trophy, "Sommet", lvl, 30, "niveaux atteints"],
   ];
-  const items = d.quests.filter((x) => x.c === c),
+  const items = d.quests.filter((x) => (filter === 1 ? true : x.c === c)),
     cities = [...new Set(items.map((x) => x.city).filter(Boolean))];
   const matches = items.filter(
     (x) =>
       !d.hidden.includes(x.id) &&
-      (filter === 2
-        ? vs(x).length
-        : !x.archived &&
-          (filter === 1 ? d.stars.includes(x.id) : !vs(x).length)) &&
+      !vs(x).length &&
+      !x.archived &&
+      (filter !== 1 ||
+        (d.stars.includes(x.id) && (envyCat < 0 || x.c === envyCat))) &&
       (!city || x.city === city) &&
       (!dif || +dif === x.d) &&
       [x.name, x.hint, x.friend, x.ko, x.city, x.country]
@@ -340,13 +421,28 @@ function App({ start }: { start: Data }) {
   function edit(x: Q, w: V | null) {
     blobs.current.clear();
     Qset(x);
-    Vset(w);
+    const draft =
+      d.drafts.find((y) => y.id === (w?.id ?? x.id)) ??
+      (w && !d.visits.some((v) => v.id === w.id)
+        ? d.drafts.find(
+            (y) => y.visit?.q === x.id && !d.visits.some((v) => v.id === y.id),
+          )
+        : undefined);
+    Qset(draft?.quest ?? x);
+    Vset(
+      draft
+        ? draft.visit
+        : w && !d.visits.some((v) => v.id === w.id)
+          ? { ...w, ordinal: (d.counters[x.id] ?? 0) + 1 }
+          : w,
+    );
     go("Édition");
   }
   function star(x: Q) {
     return (
       <button
-        aria-label="Favori"
+        aria-label="Mes envies"
+        disabled={vs(x).length > 0}
         aria-pressed={d.stars.includes(x.id)}
         onClick={() =>
           run(() => commit({ ...d, stars: toggle(d.stars, x.id) }))
@@ -356,14 +452,27 @@ function App({ start }: { start: Data }) {
       </button>
     );
   }
-  function saveForm() {
+  async function saveForm() {
+    while (lock.current)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    const d = dataRef.current;
     run(async () => {
       if (!q.name.trim()) return tell("Indique un nom");
       if (v && (!v.day || v.day > today())) return tell("Vérifie la date");
       if (v && !d.visits.some((w) => w.id === v.id)) v.time = Date.now();
       const exists = d.quests.some((x) => x.id === q.id);
+      if (v && !d.visits.some((w) => w.id === v.id))
+        v.ordinal = (d.counters[q.id] ?? 0) + 1;
       const next = {
         ...d,
+        counters: v
+          ? {
+              ...d.counters,
+              [q.id]: Math.max(d.counters[q.id] ?? 0, v.ordinal ?? 0),
+            }
+          : d.counters,
+        stars: v ? d.stars.filter((id) => id !== q.id) : d.stars,
+        drafts: d.drafts.filter((x) => x.id !== (v?.id ?? q.id)),
         quests: exists
           ? d.quests.map((x) => (x.id === q.id && q.mine && !v ? q : x))
           : [q, ...d.quests],
@@ -376,9 +485,10 @@ function App({ start }: { start: Data }) {
       await commit(next, blobs.current);
       C(q.c);
       clear();
-      F(v || vs(q).length ? 2 : 0);
+      F(0);
       dirty.current = false;
-      go("Quêtes");
+      go(v ? "Souvenirs" : "Quêtes");
+      if (v) Celebrate({ name: q.name, xp: total(next) - total(d) });
     });
   }
   const input = (
@@ -394,6 +504,7 @@ function App({ start }: { start: Data }) {
       />
     </label>
   );
+  const FormIcon = icons[q.c];
   const known = d.quests.some((x) => x.id === q.id);
   const categoryNames = cats.map((s, i) => (
     <option key={i} value={i}>
@@ -421,22 +532,28 @@ function App({ start }: { start: Data }) {
     <main>
       <fieldset disabled={busy}>
         <nav>
-          {["Profil", "Quêtes", "Réglages"].map((l, i) => {
-            const Icon = [UserRound, ListChecks, Settings][i];
+          {["Profil", "Quêtes", "Souvenirs", "Réglages"].map((l, i) => {
+            const Icon = [UserRound, ListChecks, Camera, Settings][i];
             return (
               <button
                 key={i}
                 aria-label={l}
                 className={
-                  (i === 2 ? "gear " : "") +
-                  ((tab === "Profil" ? 0 : tab === "Réglages" ? 2 : 1) === i
+                  (i === 3 ? "gear " : "") +
+                  ((tab === "Profil"
+                    ? 0
+                    : tab === "Réglages"
+                      ? 3
+                      : tab === "Souvenirs"
+                        ? 2
+                        : 1) === i
                     ? "on"
                     : "")
                 }
                 onClick={() => go(l)}
               >
                 <Icon />
-                {i !== 2 && l}
+                {i !== 3 && l}
               </button>
             );
           })}
@@ -497,6 +614,37 @@ function App({ start }: { start: Data }) {
             </div>
           </>
         )}
+        {tab === "Quêtes" && d.drafts.length > 0 && (
+          <section>
+            <h2>Brouillons</h2>
+            {d.drafts.map((x) => (
+              <div className="actions" key={x.id}>
+                <button
+                  onClick={() => {
+                    Qset(x.quest);
+                    Vset(x.visit);
+                    go("Édition");
+                  }}
+                >
+                  Brouillon · {x.quest.name || "Nouvelle quête"}
+                </button>
+                <button
+                  onClick={() =>
+                    confirm("Supprimer ce brouillon ?") &&
+                    run(() =>
+                      commit({
+                        ...d,
+                        drafts: d.drafts.filter((y) => y.id !== x.id),
+                      }),
+                    )
+                  }
+                >
+                  Supprimer
+                </button>
+              </div>
+            ))}
+          </section>
+        )}
         {tab === "Quêtes" && (
           <>
             <div className="tabs">
@@ -509,6 +657,7 @@ function App({ start }: { start: Data }) {
                     onClick={() => {
                       Recent(null);
                       C(i);
+                      if (filter === 1) EC(i);
                       clear();
                     }}
                   >
@@ -523,11 +672,22 @@ function App({ start }: { start: Data }) {
               </button>
             </div>
             <div className="title">
-              <h1>{cats[c]}</h1>
-              <small>{count(c)} vécues</small>
+              <h1>{filter === 1 ? "Mes envies" : cats[c]}</h1>
+              <div className="compact-tools">
+                <button
+                  aria-label="Rechercher les quêtes"
+                  aria-expanded={questSearch}
+                  aria-controls="quest-search"
+                  className={query || city || dif ? "active-tool" : ""}
+                  onClick={() => QS(!questSearch)}
+                >
+                  <Search />
+                  {(query || city || dif) && <i />}
+                </button>
+              </div>
             </div>
             <div className="filters">
-              {["À découvrir", "Favoris", "Expériences"].map((s, i) => (
+              {["À découvrir", "Mes envies"].map((s, i) => (
                 <button
                   key={i}
                   className={filter === i ? "on" : ""}
@@ -537,37 +697,68 @@ function App({ start }: { start: Data }) {
                 </button>
               ))}
             </div>
-            <div className="search">
-              <input
-                type="search"
-                aria-label="Rechercher"
-                placeholder="Rechercher"
-                value={query}
-                onChange={(e) => S(e.target.value)}
-              />
-              <select
-                aria-label="Ville"
-                value={city}
-                onChange={(e) => Y(e.target.value)}
-              >
-                <option value="">Ville</option>
-                {cities.map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-              <select
-                aria-label="Difficulté"
-                value={dif}
-                onChange={(e) => D(e.target.value)}
-              >
-                <option value="">Difficulté</option>
-                {names.map((x, j) => (
-                  <option value={j} key={x}>
-                    {x}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {filter === 1 && (
+              <label>
+                Catégorie des envies
+                <select value={envyCat} onChange={(e) => EC(+e.target.value)}>
+                  <option value={-1}>Toutes les catégories</option>
+                  {categoryNames}
+                </select>
+              </label>
+            )}
+            {questSearch && (
+              <div className="search compact-panel" id="quest-search">
+                <input
+                  type="search"
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" || e.key === "Enter") {
+                      QS(false);
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  aria-label="Rechercher"
+                  placeholder="Rechercher"
+                  value={query}
+                  onChange={(e) => S(e.target.value)}
+                />
+                <select
+                  aria-label="Ville"
+                  value={city}
+                  onChange={(e) => Y(e.target.value)}
+                >
+                  <option value="">Ville</option>
+                  {cities.map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Difficulté"
+                  value={dif}
+                  onChange={(e) => D(e.target.value)}
+                >
+                  <option value="">Difficulté</option>
+                  {names.map((x, j) => (
+                    <option value={j} key={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {(query || city || dif) && (
+              <div className="active-filters">
+                <button
+                  aria-label="Effacer les filtres des quêtes"
+                  onClick={clear}
+                >
+                  {[query, city, dif ? names[+dif] : ""]
+                    .filter(Boolean)
+                    .join(" · ")}{" "}
+                  <X />
+                </button>
+              </div>
+            )}
             {recent && recent.c === c && vs(recent).length > 0 && (
               <div className="actions">
                 <button onClick={() => edit(recent, vs(recent)[0])}>
@@ -593,23 +784,26 @@ function App({ start }: { start: Data }) {
               {matches.map((x) => {
                 const visits = vs(x),
                   ii = parseInt(x.id.slice(3)),
-                  Icon = icons[c];
+                  Icon = icons[x.c];
                 return (
                   <article key={x.id}>
                     <button className="entry" onClick={() => open(x)}>
-                      {c === 3 ? (
+                      {x.c === 3 ? (
                         <span className={"pack p" + ii}>
                           {["MILK", "TUNA", "HONEY", "SHIN", "", "MELON"][
                             ii - 30
                           ] || "SNACK"}
                         </span>
                       ) : (
-                        <span className={"thumb c" + c}>
+                        <span className={"thumb c" + x.c}>
                           <Icon />
                         </span>
                       )}
                       <span>
                         <b>{x.name}</b>
+                        {d.drafts.some((y) => y.quest.id === x.id) && (
+                          <small>Brouillon</small>
+                        )}
                         <small>
                           {[x.friend, x.hint || x.city]
                             .filter(Boolean)
@@ -628,20 +822,11 @@ function App({ start }: { start: Data }) {
                     {star(x)}
                     <button
                       className="tick"
-                      aria-label={visits.length ? "Ouvrir" : "Valider"}
-                      onClick={() =>
-                        visits.length
-                          ? open(x)
-                          : run(async () => {
-                              await commit({
-                                ...d,
-                                visits: [...d.visits, moment(x, [])],
-                              });
-                              Recent(x);
-                            })
-                      }
+                      aria-label={"Réaliser " + x.name}
+                      onClick={() => edit(x, moment(x, visits))}
                     >
-                      {visits.length ? <ChevronRight /> : <Check />}
+                      <Plus />
+                      <span>Réaliser</span>
                     </button>
                   </article>
                 );
@@ -681,7 +866,11 @@ function App({ start }: { start: Data }) {
           </>
         )}
         {tab === "Fiche" && (
-          <>
+          <div className="quest-detail">
+            <div className={"quest-art c" + q.c}>
+              <FormIcon />
+              <span>{cats[q.c]}</span>
+            </div>
             <small>
               {cats[q.c]} · {names[q.d]}
             </small>
@@ -698,6 +887,7 @@ function App({ start }: { start: Data }) {
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            {star(q)}
             {q.link &&
               (/^https:\/\//.test(q.link) ? (
                 <a href={q.link} target="_blank" rel="noreferrer">
@@ -707,9 +897,7 @@ function App({ start }: { start: Data }) {
                 <p>{q.link}</p>
               ))}
             <button className="cta" onClick={() => edit(q, moment(q, vs(q)))}>
-              {vs(q).length
-                ? "Ajouter un souvenir"
-                : "Enregistrer une expérience"}
+              {vs(q).length ? "Ajouter un souvenir" : "Réaliser la quête"}
             </button>
             {vs(q).length > 0 && <h2>{xp(vs(q))} XP obtenus</h2>}
             {vs(q)
@@ -760,6 +948,11 @@ function App({ start }: { start: Data }) {
                         quests: d.quests.filter((x) => x.id !== q.id),
                         stars: d.stars.filter((i) => i !== q.id),
                         visits: d.visits.filter((w) => w.q !== q.id),
+                        drafts: d.drafts.filter((x) => x.quest.id !== q.id),
+                        tiers: d.tiers.map((t) => ({
+                          ...t,
+                          items: t.items.filter((x) => x.q !== q.id),
+                        })),
                       });
                       go("Quêtes");
                     })
@@ -783,23 +976,38 @@ function App({ start }: { start: Data }) {
                 </button>
               )
             )}
-          </>
+          </div>
         )}
         {tab === "Édition" && (
           <form
+            className="experience-form"
             onChange={() => (dirty.current = true)}
             onSubmit={(e) => {
               e.preventDefault();
               saveForm();
             }}
           >
-            <h1>
-              {v
-                ? "Mon expérience"
-                : known
-                  ? "Modifier la quête"
-                  : "Nouvelle quête"}
-            </h1>
+            <header className="experience-heading">
+              <span className={"thumb c" + q.c}>
+                <FormIcon />
+              </span>
+              <div>
+                <small>
+                  {v
+                    ? d.visits.some((w) => w.id === v.id)
+                      ? "Compléter mon souvenir"
+                      : "Une nouvelle découverte"
+                    : "Mon carnet de voyage"}
+                </small>
+                <h1>{q.name || (v ? "Mon expérience" : "Nouvelle quête")}</h1>
+              </div>
+            </header>
+            {v && (
+              <>
+                <h2 className="form-subtitle">Mon expérience</h2>
+                <p>Une photo, une note, une anecdote… à toi de choisir.</p>
+              </>
+            )}
             {!known || !v ? (
               <>
                 {input("name", "Nom *")}
@@ -817,7 +1025,11 @@ function App({ start }: { start: Data }) {
                   <select
                     disabled={!!vs(q).length}
                     value={q.d}
-                    onChange={(e) => Qset({ ...q, d: +e.target.value })}
+                    onChange={(e) => {
+                      Qset({ ...q, d: +e.target.value });
+                      if (v && !d.visits.some((w) => w.id === v.id))
+                        Vset({ ...v, base: costs[+e.target.value] });
+                    }}
                   >
                     {names.map((n, j) => (
                       <option key={n} value={j}>
@@ -826,19 +1038,65 @@ function App({ start }: { start: Data }) {
                     ))}
                   </select>
                 </label>
-                {input("friend", "Recommandé par")}
-                <div className="grid grid-cols-2 gap-3">
-                  {input("city", "Ville")}
-                  {input("country", "Pays")}
-                </div>
-                {input("link", "Adresse ou lien Naver Map")}
-                {input("hint", "Précision")}
+                <details className="extra-details">
+                  <summary>Recommandation et autres détails</summary>
+                  {input("friend", "Recommandé par")}
+                  <div className="grid grid-cols-2 gap-3">
+                    {input("city", "Ville")}
+                    {input("country", "Pays")}
+                  </div>
+                  {input("link", "Adresse ou lien Naver Map")}
+                  {input("hint", "Précision")}
+                </details>
               </>
-            ) : (
-              <p>{q.name}</p>
-            )}
+            ) : null}
             {v && (
               <>
+                <label className="panel photo-drop">
+                  <ImagePlus />
+                  Ajouter mes photos · +30 %
+                  <input
+                    type="file"
+                    hidden
+                    accept="image/*"
+                    multiple
+                    onChange={(e) => {
+                      let files = Array.from(e.target.files || []);
+                      e.target.value = "";
+                      run(async () => {
+                        let photos = [...v.photos];
+                        for (const f of files) {
+                          let id = uid();
+                          blobs.current.set(id, await resize(f));
+                          photos.push(id);
+                        }
+                        dirty.current = true;
+                        Vset({ ...v, photos });
+                      });
+                    }}
+                  />
+                </label>
+                <div className="photos">
+                  {v.photos.map((id) => (
+                    <div key={id}>
+                      <Photo id={id} file={blobs.current.get(id)} />
+                      <button
+                        type="button"
+                        aria-label="Retirer la photo"
+                        onClick={() => {
+                          dirty.current = true;
+                          return Vset({
+                            ...v,
+                            photos: v.photos.filter((x) => x !== id),
+                          });
+                        }}
+                      >
+                        <Trash2 />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
                 <label>
                   Date de réalisation
                   <input
@@ -879,64 +1137,75 @@ function App({ start }: { start: Data }) {
                     onChange={(e) => Vset({ ...v, note: e.target.value })}
                   />
                 </label>
-                <label className="panel">
-                  <ImagePlus />
-                  Photos · +30 %
-                  <input
-                    type="file"
-                    hidden
-                    accept="image/*"
-                    multiple
-                    onChange={(e) => {
-                      let files = Array.from(e.target.files || []);
-                      e.target.value = "";
-                      run(async () => {
-                        let photos = [...v.photos];
-                        for (const f of files) {
-                          let id = uid();
-                          blobs.current.set(id, await resize(f));
-                          photos.push(id);
-                        }
-                        Vset({ ...v, photos });
-                      });
-                    }}
-                  />
-                </label>
-                <div className="photos">
-                  {v.photos.map((id) => (
-                    <div key={id}>
-                      <Photo id={id} file={blobs.current.get(id)} />
-                      <button
-                        type="button"
-                        aria-label="Retirer la photo"
-                        onClick={() => {
-                          dirty.current = true;
-                          return Vset({
-                            ...v,
-                            photos: v.photos.filter((x) => x !== id),
-                          });
-                        }}
-                      >
-                        <Trash2 />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                <small>
-                  Chaque bonus compte une fois par quête, tous souvenirs
-                  confondus.
-                </small>
+                <small>Chaque bonus compte une fois par expérience.</small>
               </>
             )}
-            <button className="cta" disabled={busy}>
-              Enregistrer
-              {v
-                ? " · " +
-                  xp([...vs(q).filter((x) => x.id !== v.id), v]) +
-                  " XP au total"
-                : ""}
-            </button>
+            <div className="save-dock">
+              {v && (
+                <div className="xp-preview">
+                  <strong>+{visitXP(v)} XP</strong>
+                  <small>
+                    {[
+                      v.photos.length > 0 && "Photo ✓",
+                      v.loc.trim() && "Lieu ✓",
+                      v.rating !== null && "Note ✓",
+                      v.note.trim() && "Récit ✓",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "Complète ton souvenir pour les bonus"}
+                  </small>
+                </div>
+              )}
+              <button className="cta" disabled={busy}>
+                {v
+                  ? d.visits.some((w) => w.id === v.id)
+                    ? "Enregistrer les modifications"
+                    : "Enregistrer et terminer la quête"
+                  : "Enregistrer"}
+                <Check />
+              </button>
+              <small className="draft-status" role="status">
+                {dirty.current
+                  ? "Sauvegarde du brouillon…"
+                  : d.drafts.some((x) => x.id === (v?.id ?? q.id))
+                    ? "Brouillon enregistré sur cet appareil"
+                    : "Les détails sont facultatifs"}
+              </small>
+            </div>
           </form>
+        )}
+        {tab === "Souvenirs" && celebration && (
+          <motion.section
+            className="completion-card"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <Check />
+            <div>
+              <b>Souvenir enregistré !</b>
+              <p>
+                {celebration.name}
+                {celebration.xp > 0
+                  ? ` · +${celebration.xp} XP`
+                  : " · Ton carnet est à jour"}
+              </p>
+            </div>
+            <button
+              aria-label="Fermer la récompense"
+              onClick={() => Celebrate(null)}
+            >
+              ×
+            </button>
+          </motion.section>
+        )}
+        {tab === "Souvenirs" && (
+          <Memories
+            d={d}
+            Photo={Photo}
+            open={open}
+            edit={(q, v) => edit(q, v)}
+            commit={(next) => run(() => commit(next))}
+          />
         )}
         {tab === "Réglages" && (
           <>
@@ -1042,7 +1311,15 @@ function App({ start }: { start: Data }) {
           </>
         )}
       </fieldset>
-      {(msg || busy) && <output>{busy ? "En cours…" : msg}</output>}
+      {(msg || busy) && (
+        <motion.output
+          initial={{ scale: 0.9 }}
+          animate={{ scale: 1 }}
+          key={msg}
+        >
+          {busy ? "En cours…" : msg}
+        </motion.output>
+      )}
     </main>
   );
 }

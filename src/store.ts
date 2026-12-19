@@ -1,9 +1,23 @@
 import Dexie from "dexie";
 import { type FileEntry } from "@zip.js/zip.js";
-import { ledger, State, blank, merge, Catalog, type Data } from "./model";
+import {
+  migrate,
+  ledger,
+  State,
+  blank,
+  merge,
+  Catalog,
+  type Data,
+} from "./model";
 import initial from "./base.json?raw";
 const db = new Dexie("gnouf-" + location.pathname.replace(/index\.html$/, ""));
 db.version(1).stores({ app: "", images: "" });
+db.version(2)
+  .stores({ app: "", images: "" })
+  .upgrade(async (tx) => {
+    const previous = await tx.table("app").get("main");
+    if (previous) await tx.table("app").put(migrate(previous), "main");
+  });
 const app = db.table<Data, string>("app"),
   images = db.table<Blob | ArrayBuffer, string>("images");
 export async function image(id: string) {
@@ -11,7 +25,7 @@ export async function image(id: string) {
   return b instanceof ArrayBuffer ? new Blob([b], { type: "image/jpeg" }) : b;
 }
 export async function load() {
-  let d = State.parse((await app.get("main")) || blank());
+  let d = migrate((await app.get("main")) || blank());
   d = merge(d, Catalog.parse(JSON.parse(initial)));
   return ledger(d);
 }
@@ -22,7 +36,12 @@ export async function update(d: Data) {
   });
   return merge(d, Catalog.parse(await response.json()));
 }
-const ids = (d: Data) => d.visits.flatMap((v) => v.photos);
+const ids = (d: Data) => [
+  ...new Set([
+    ...d.visits.flatMap((v) => v.photos),
+    ...d.drafts.flatMap((x) => x.visit?.photos ?? []),
+  ]),
+];
 export async function persist(
   prev: Data,
   d: Data,
@@ -141,7 +160,7 @@ export async function read(file: File, current: Data) {
       });
     }
     const data = ledger(
-      State.parse(JSON.parse(await (await extract("gnouf.json")).text())),
+      migrate(JSON.parse(await (await extract("gnouf.json")).text())),
     );
     if (entries.size !== ids(data).length + 1) throw Error("Fichiers en trop");
     const blobs = new Map<string, Blob>();

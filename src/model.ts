@@ -36,6 +36,9 @@ const Visit = z.object({
   note: z.string(),
   photos: z.array(id),
   time: z.int().nonnegative(),
+  ordinal: z.int().positive().optional(),
+  legacyXP: z.number().optional(),
+  legacyBonus: z.number().optional(),
   base: z.number().refine((n) => costs.includes(n)),
 });
 export type V = z.infer<typeof Visit>;
@@ -49,6 +52,32 @@ export const Catalog = z
 export const State = z
   .object({
     format: z.literal(1),
+    evolution: z.literal(2).optional(),
+    counters: z.record(z.string(), z.number()).default({}),
+    drafts: z
+      .array(
+        z.object({
+          id,
+          quest: Quest.extend({ name: z.string() }),
+          visit: Visit.nullable(),
+        }),
+      )
+      .default([]),
+    tiers: z
+      .array(
+        z.object({
+          id,
+          title: z.string().min(1),
+          c: z.int().min(0).max(4),
+          items: z.array(
+            z.object({
+              q: id,
+              rank: z.enum(["S", "A", "B", "C", "D", "Non classé"]),
+            }),
+          ),
+        }),
+      )
+      .default([]),
     revision: z.int().nonnegative().default(0),
     events: z
       .array(
@@ -56,7 +85,7 @@ export const State = z
           q: id,
           c: z.int().min(0).max(4),
           at: z.int().nonnegative(),
-          delta: z.int().min(-216).max(216),
+          delta: z.int(),
           reason: z.enum(["migration", "gain", "correction"]),
         }),
       )
@@ -89,6 +118,10 @@ export type Data = z.infer<typeof State>;
 export function blank(): Data {
   return {
     format: 1,
+    evolution: 2,
+    counters: {},
+    drafts: [],
+    tiers: [],
     revision: 0,
     events: [],
     version: 0,
@@ -121,7 +154,7 @@ export function merge(d: Data, c: z.infer<typeof Catalog>): Data {
     ],
   };
 }
-export function xp(v: V[]) {
+export function oldXP(v: V[]) {
   if (!v.length) return 0;
   return Math.round(
     (v[0].base *
@@ -132,6 +165,74 @@ export function xp(v: V[]) {
         +v.some((x) => !!x.note.trim()))) /
       10,
   );
+}
+export const bonus = (v: V) =>
+  0.3 * +(v.photos.length > 0) +
+  0.2 * +!!v.loc.trim() +
+  0.2 * +(v.rating !== null) +
+  0.1 * +!!v.note.trim();
+export const coefficient = (n: number) => [1, 0.5, 0.25, 0.1][n - 1] ?? 0;
+export function visitXP(v: V, n = 1) {
+  if (v.legacyXP !== undefined)
+    return Math.max(
+      0,
+      v.legacyXP +
+        Math.round(
+          v.base *
+            coefficient(v.ordinal ?? n) *
+            (bonus(v) - (v.legacyBonus ?? 0)),
+        ),
+    );
+  return Math.round(v.base * coefficient(v.ordinal ?? n) * (1 + bonus(v)));
+}
+export function xp(v: V[]) {
+  return v.reduce((sum, w, i) => sum + visitXP(w, i + 1), 0);
+}
+export function migrate(raw: unknown): Data {
+  const d = State.parse(raw);
+  if (d.evolution === 2) return d;
+  const visits: V[] = [],
+    counters: Record<string, number> = {};
+  for (const q of d.quests) {
+    const group = d.visits
+      .filter((v) => v.q === q.id)
+      .sort((a, b) => a.time - b.time || a.id.localeCompare(b.id));
+    const previous: V[] = [];
+    for (const v of group) {
+      const earned = oldXP([...previous, v]) - oldXP(previous);
+      previous.push(v);
+      visits.push({
+        ...v,
+        ordinal: previous.length,
+        legacyXP: earned,
+        legacyBonus: bonus(v),
+      });
+    }
+    counters[q.id] = group.length;
+  }
+  return {
+    ...d,
+    evolution: 2,
+    visits,
+    counters,
+    stars: d.stars.filter((id) => !visits.some((v) => v.q === id)),
+  };
+}
+export function top(d: Data, c = -1) {
+  return d.quests
+    .filter((q) => c < 0 || q.c === c)
+    .map((q) => {
+      const visits = d.visits.filter((v) => v.q === q.id),
+        rated = visits.filter((v) => v.rating !== null);
+      return {
+        q,
+        visits,
+        count: rated.length,
+        average: rated.reduce((n, v) => n + v.rating!, 0) / rated.length,
+      };
+    })
+    .filter((x) => x.count)
+    .sort((a, b) => b.average - a.average);
 }
 export const total = (d: Data) =>
   d.quests.reduce((n, q) => n + xp(d.visits.filter((v) => v.q === q.id)), 0);

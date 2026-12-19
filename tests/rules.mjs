@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  xp,
+  oldXP as xp,
+  migrate,
   blank,
   merge,
   Catalog,
@@ -70,7 +71,8 @@ test("Migration, dates inversées, répétition et correction", () => {
     { ...v, id: "b", day: "2025-01-01", time: 200, rating: 0 },
     { ...v, id: "a", day: "2025-03-01", time: 100 },
   ];
-  const m = ledger(State.parse(d));
+  delete d.evolution;
+  const m = ledger(migrate(d));
   assert.deepEqual(
     m.events.map((e) => [e.at, e.delta]),
     [
@@ -79,7 +81,7 @@ test("Migration, dates inversées, répétition et correction", () => {
     ],
   );
   assert.deepEqual(ledger(m), m);
-  const n = ledger({ ...m, visits: m.visits.slice(1) }, 300);
+  const n = ledger({ ...m, visits: m.visits.filter((v) => v.id !== "b") }, 300);
   assert.equal(n.events.at(-1).delta, -8);
   assert.equal(total(n), 40);
   assert.equal(

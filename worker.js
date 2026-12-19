@@ -3,18 +3,16 @@ const prefix = "gnouf-" + self.registration.scope + "-",
   files = FILES;
 self.oninstall = (e) =>
   e.waitUntil(
-    caches
-      .open(cache)
-      .then((c) =>
-        c.addAll(
-          files.map(
-            (f) =>
-              new Request(new URL(f, self.registration.scope), {
-                cache: "reload",
-              }),
-          ),
+    caches.open(cache).then((c) =>
+      c.addAll(
+        files.map(
+          (f) =>
+            new Request(new URL(f, self.registration.scope), {
+              cache: "reload",
+            }),
         ),
       ),
+    ),
   );
 self.onactivate = (e) =>
   e.waitUntil(
@@ -30,11 +28,14 @@ self.onfetch = (e) => {
     e.request.method !== "GET"
   )
     return;
-  const key = e.request.mode === "navigate" ? "index.html" : e.request;
+  const key =
+    e.request.mode === "navigate"
+      ? new URL("index.html", self.registration.scope).href
+      : e.request;
   e.respondWith(
     (async () => {
       const c = await caches.open(cache),
-        local = await c.match(key, { ignoreSearch: true });
+        local = await c.match(key, { ignoreSearch: true, ignoreVary: true });
       if (e.request.url.split("?")[0].endsWith("/catalogue.json")) {
         try {
           const r = await fetch(e.request, { cache: "no-store" });
