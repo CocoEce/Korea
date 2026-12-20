@@ -46,3 +46,5 @@ self.onfetch = (e) => {
     })(),
   );
 };
+
+self.onmessage=(event)=>{if(event.data?.type==="ACTIVATE_UPDATE"&&event.source&&new URL(event.source.url).origin===self.location.origin)self.skipWaiting();};

@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "format": "png",
+  "width": 512,
+  "height": 512,
+  "icons": [
+    {
+      "avatarId": "tourisgnouf",
+      "name": "Tourisgnouf",
+      "levelMin": 1,
+      "category": null,
+      "icon": "icons/tourisgnouf.png"
+    },
+    {
+      "avatarId": "level-06-gastronomie",
+      "name": "Bibimgnouf",
+      "levelMin": 6,
+      "category": "gastronomie",
+      "icon": "icons/level-06-gastronomie.png"
+    },
+    {
+      "avatarId": "level-06-snack",
+      "name": "Peperognouf",
+      "levelMin": 6,
+      "category": "snack",
+      "icon": "icons/level-06-snack.png"
+    },
+    {
+      "avatarId": "level-06-culture",
+      "name": "Gamsagnouf",
+      "levelMin": 6,
+      "category": "culture",
+      "icon": "icons/level-06-culture.png"
+    },
+    {
+      "avatarId": "level-06-vie-locale",
+      "name": "T-Mignouf",
+      "levelMin": 6,
+      "category": "vie-locale",
+      "icon": "icons/level-06-vie-locale.png"
+    },
+    {
+      "avatarId": "level-11-gastronomie",
+      "name": "Bulgognouf",
+      "levelMin": 11,
+      "category": "gastronomie",
+      "icon": "icons/level-11-gastronomie.png"
+    },
+    {
+      "avatarId": "level-11-snack",
+      "name": "Milkisgnouf",
+      "levelMin": 11,
+      "category": "snack",
+      "icon": "icons/level-11-snack.png"
+    },
+    {
+      "avatarId": "level-11-culture",
+      "name": "Sejongnouf",
+      "levelMin": 11,
+      "category": "culture",
+      "icon": "icons/level-11-culture.png"
+    },
+    {
+      "avatarId": "level-11-vie-locale",
+      "name": "Nutnut Z Flip",
+      "levelMin": 11,
+      "category": "vie-locale",
+      "icon": "icons/level-11-vie-locale.png"
+    },
+    {
+      "avatarId": "level-16-gastronomie",
+      "name": "Kimchignouf",
+      "levelMin": 16,
+      "category": "gastronomie",
+      "icon": "icons/level-16-gastronomie.png"
+    },
+    {
+      "avatarId": "level-16-snack",
+      "name": "Bananagnouf Uyu",
+      "levelMin": 16,
+      "category": "snack",
+      "icon": "icons/level-16-snack.png"
+    },
+    {
+      "avatarId": "level-16-culture",
+      "name": "Bougnouf de la DMZ",
+      "levelMin": 16,
+      "category": "culture",
+      "icon": "icons/level-16-culture.png"
+    },
+    {
+      "avatarId": "level-16-vie-locale",
+      "name": "K-Popignouf",
+      "levelMin": 16,
+      "category": "vie-locale",
+      "icon": "icons/level-16-vie-locale.png"
+    },
+    {
+      "avatarId": "level-21-gastronomie",
+      "name": "Mignouf sauce Buldak",
+      "levelMin": 21,
+      "category": "gastronomie",
+      "icon": "icons/level-21-gastronomie.png"
+    },
+    {
+      "avatarId": "level-21-snack",
+      "name": "Chilsungnouf",
+      "levelMin": 21,
+      "category": "snack",
+      "icon": "icons/level-21-snack.png"
+    },
+    {
+      "avatarId": "level-21-culture",
+      "name": "Taejongnouf",
+      "levelMin": 21,
+      "category": "culture",
+      "icon": "icons/level-21-culture.png"
+    },
+    {
+      "avatarId": "level-21-vie-locale",
+      "name": "Gangnamgnouf",
+      "levelMin": 21,
+      "category": "vie-locale",
+      "icon": "icons/level-21-vie-locale.png"
+    },
+    {
+      "avatarId": "level-26-gastronomie",
+      "name": "Pignouf Chimaek",
+      "levelMin": 26,
+      "category": "gastronomie",
+      "icon": "icons/level-26-gastronomie.png"
+    },
+    {
+      "avatarId": "level-26-snack",
+      "name": "Boîte de lait au Soju",
+      "levelMin": 26,
+      "category": "snack",
+      "icon": "icons/level-26-snack.png"
+    },
+    {
+      "avatarId": "level-26-culture",
+      "name": "Empereur Bougnouf",
+      "levelMin": 26,
+      "category": "culture",
+      "icon": "icons/level-26-culture.png"
+    },
+    {
+      "avatarId": "level-26-vie-locale",
+      "name": "Psygnouf",
+      "levelMin": 26,
+      "category": "vie-locale",
+      "icon": "icons/level-26-vie-locale.png"
+    }
+  ]
+}

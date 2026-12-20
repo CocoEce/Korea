@@ -11,8 +11,9 @@
     "dev": "vite",
     "build": "tsc && vite build && node precache.mjs",
     "preview": "vite preview",
-    "prebuild": "node -e \"require('fs').copyFileSync('public/catalogue.json','src/base.json')\"",
-    "test:mobile": "playwright test"
+    "prebuild": "node -e \"const fs=require('fs');fs.copyFileSync('public/catalogue.json','src/base.json');fs.copyFileSync('src/avatar-manifest.json','public/avatars.json');fs.copyFileSync('src/icon-manifest.json','public/icons.json')\"",
+    "test:mobile": "playwright test",
+    "simulate": "node tools/simulate.mjs"
   },
   "keywords": [],
   "author": "",
@@ -23,6 +24,7 @@
     "@types/react-dom": "^19.3.0",
     "@zip.js/zip.js": "^2.27.0",
     "dexie": "^4.4.7",
+    "leaflet": "^1.9.4",
     "lucide-react": "^1.94.0",
     "motion": "^15.0.3",
     "react": "^19.3.1",
@@ -34,6 +36,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@types/leaflet": "^1.9.23",
     "prettier": "^3.10.3"
   },
   "private": true

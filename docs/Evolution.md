@@ -1,5 +1,7 @@
 # Évolution du carnet de voyage
 
+> Document du lot antérieur. L’état actuel et les règles plus récentes sont décrits dans [Consolidation](Consolidation.md) et [Validation](Validation.md).
+
 Cette version est destinée aux essais locaux. Aucun déploiement GitHub Pages n’a été effectué.
 
 ## Analyse et architecture

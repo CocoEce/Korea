@@ -35,6 +35,7 @@ test("Brouillon avec photos hors ligne, journal, top, répétition et ZIP", asyn
   await context.setOffline(true);
   await create(p, "Bibimbap test");
   await p.getByLabel("Note sur").fill("15");
+  await p.getByText("Détails du souvenir", { exact: true }).click();
   await p.getByLabel("Souvenir ·").fill("Une belle soirée");
   await p
     .locator("input[type=file]")
@@ -131,6 +132,10 @@ test("Envies globales, formulaire obligatoire, classement indépendant", async (
   await p.reload();
   await click(p, "Souvenirs");
   await click(p, "Tier lists");
+  await p
+    .locator(".list-switcher")
+    .getByRole("button", { name: /Mes plats/ })
+    .click();
   await expect(p.locator('[data-rank="S"] .rank-item')).toHaveCount(1);
   await p
     .locator(".list-switcher")
@@ -167,7 +172,7 @@ test("Ancienne sauvegarde, 320 px et sous-chemin hors ligne", async ({
     since: 0,
   };
   await p.setViewportSize({ width: 320, height: 640 });
-  await ready(p, "http://127.0.0.1:4174/gnouf/");
+  await ready(p, "http://127.0.0.1:4174/Korea/");
   await p.locator(".gear").click();
   const z = new ZipWriter(new Uint8ArrayWriter(), {
     level: 0,
@@ -278,6 +283,7 @@ test("ZIP invalide conserve les souvenirs", async ({ page: p }) => {
 test("Tier lists : classement tactile, ordre dans un rang, renommage et suppression", async ({
   page: p,
   context,
+  browserName,
 }, info) => {
   await ready(p);
   const catalog = JSON.parse(fs.readFileSync("public/catalogue.json"));
@@ -350,32 +356,34 @@ test("Tier lists : classement tactile, ordre dans un rang, renommage et suppress
     .getByLabel("Déplacer " + quests[2].name, { exact: true })
     .boundingBox();
   const destination = await p.locator('[data-rank="S"]').boundingBox();
-  const cdp = await context.newCDPSession(p);
-  await cdp.send("Input.dispatchTouchEvent", {
-    type: "touchStart",
-    touchPoints: [
-      { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 },
-    ],
-  });
-  await cdp.send("Input.dispatchTouchEvent", {
-    type: "touchMove",
-    touchPoints: [
-      {
-        x: destination.x + destination.width / 2,
-        y: destination.y + destination.height / 2,
-      },
-    ],
-  });
-  await cdp.send("Input.dispatchTouchEvent", {
-    type: "touchEnd",
-    touchPoints: [],
-  });
-  await expect(p.locator('[data-rank="S"] .rank-name')).toHaveText([
-    quests[2].name,
-  ]);
-  await p.getByRole("button", { name: "Placer en A", exact: true }).click();
-  await p.getByLabel("Fermer le choix du rang").click();
-  await cdp.detach();
+  if (browserName === "chromium") {
+    const cdp = await context.newCDPSession(p);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [
+        { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 },
+      ],
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [
+        {
+          x: destination.x + destination.width / 2,
+          y: destination.y + destination.height / 2,
+        },
+      ],
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect(p.locator('[data-rank="S"] .rank-name')).toHaveText([
+      quests[2].name,
+    ]);
+    await p.getByRole("button", { name: "Placer en A", exact: true }).click();
+    await p.getByLabel("Fermer le choix du rang").click();
+    await cdp.detach();
+  }
 
   await p
     .locator(".tier-lists")
@@ -396,13 +404,20 @@ test("Tier lists : classement tactile, ordre dans un rang, renommage et suppress
   await p.reload();
   await click(p, "Souvenirs");
   await click(p, "Tier lists");
+  await p
+    .locator(".list-switcher")
+    .getByRole("button", { name: /Le meilleur du voyage/ })
+    .click();
   await expect(p.locator('[data-rank="A"] .rank-name')).toHaveText([
     quests[0].name,
     quests[2].name,
   ]);
   await click(p, "Supprimer cette tier list");
   await click(p, "Confirmer la suppression");
-  await expect(p.locator(".tier-board")).toHaveCount(0);
+  await expect(p.locator(".tier-board")).toHaveCount(1);
+  await expect(
+    p.getByRole("heading", { name: "Le meilleur du voyage" }),
+  ).toHaveCount(0);
   await click(p, "Journal");
   await expect(p.locator(".memory")).toHaveCount(3);
 });
@@ -429,4 +444,52 @@ test("Formulaire : photos et validation visibles, saisie sans perte de focus", a
   await p.getByRole("button", { name: /Enregistrer et terminer/ }).click();
   await expect(p.getByText("Souvenir enregistré !")).toBeVisible();
   await expect(p.locator(".memory")).toHaveCount(1);
+});
+
+test("Classements par catégorie automatiques et bonus en bas", async ({
+  page: p,
+}, info) => {
+  await ready(p);
+  for (const [c, name] of [
+    [0, "Plat du voyage"],
+    [1, "Balade culturelle"],
+  ]) {
+    await click(p, "Quêtes");
+    await create(p, name);
+    await p.locator("form select").first().selectOption(String(c));
+    await save(p);
+  }
+  await click(p, "Tier lists");
+  await expect(p.locator(".tier-category-tabs button")).toHaveCount(5);
+  await expect(p.locator('[data-rank="Non classé"] .rank-name')).toHaveText([
+    "Plat du voyage",
+  ]);
+  await expect(
+    p.getByRole("button", { name: "Ajouter des découvertes", exact: true }),
+  ).toHaveCount(0);
+  await p
+    .getByRole("button", { name: "Classer Plat du voyage", exact: true })
+    .click();
+  await p.getByRole("button", { name: "Placer en S", exact: true }).click();
+  await p.getByLabel("Fermer le choix du rang").click();
+  await p
+    .locator(".tier-category-tabs")
+    .getByRole("button", { name: "Culture", exact: true })
+    .click();
+  await expect(p.locator('[data-rank="Non classé"] .rank-name')).toHaveText([
+    "Balade culturelle",
+  ]);
+  await p.reload();
+  await click(p, "Souvenirs");
+  await click(p, "Tier lists");
+  await expect(p.locator('[data-rank="S"] .rank-name')).toHaveText([
+    "Plat du voyage",
+  ]);
+  const board = await p.locator(".tier-board").boundingBox(),
+    bonus = await p.locator(".tier-bonus").boundingBox();
+  expect(bonus.y).toBeGreaterThan(board.y + board.height);
+  await p.screenshot({
+    path: info.outputPath("category-tiers.png"),
+    fullPage: true,
+  });
 });

@@ -1,5 +1,4 @@
 import Dexie from "dexie";
-import { type FileEntry } from "@zip.js/zip.js";
 import {
   migrate,
   ledger,
@@ -10,7 +9,9 @@ import {
   type Data,
 } from "./model";
 import initial from "./base.json?raw";
-const db = new Dexie("gnouf-" + location.pathname.replace(/index\.html$/, ""));
+export const db = new Dexie(
+  "gnouf-" + location.pathname.replace(/index\.html$/, ""),
+);
 db.version(1).stores({ app: "", images: "" });
 db.version(2)
   .stores({ app: "", images: "" })
@@ -18,7 +19,25 @@ db.version(2)
     const previous = await tx.table("app").get("main");
     if (previous) await tx.table("app").put(migrate(previous), "main");
   });
-const app = db.table<Data, string>("app"),
+db.version(3)
+  .stores({ app: "", images: "", staging: "" })
+  .upgrade(async (tx) => {
+    const d = await tx.table("app").get("main");
+    if (d) await tx.table("app").put(migrate(d), "main");
+  });
+db.version(4)
+  .stores({ app: "", images: "", staging: "" })
+  .upgrade(async (tx) => {
+    const d = await tx.table("app").get("main");
+    if (d) await tx.table("app").put(migrate(d), "main");
+  });
+db.version(5)
+  .stores({ app: "", images: "", staging: "", snapshots: "id,at" })
+  .upgrade(async (tx) => {
+    const d = await tx.table("app").get("main");
+    if (d) await tx.table("app").put(migrate(d), "main");
+  });
+export const app = db.table<Data, string>("app"),
   images = db.table<Blob | ArrayBuffer, string>("images");
 export async function image(id: string) {
   const b = await images.get(id);
@@ -36,9 +55,12 @@ export async function update(d: Data) {
   });
   return merge(d, Catalog.parse(await response.json()));
 }
-const ids = (d: Data) => [
+export const ids = (d: Data) => [
   ...new Set([
     ...d.visits.flatMap((v) => v.photos),
+    ...d.places.flatMap((p) => p.photos),
+    ...d.quests.flatMap((q) => q.photos ?? []),
+    ...d.trash.flatMap((x) => x.visit.photos),
     ...d.drafts.flatMap((x) => x.visit?.photos ?? []),
   ]),
 ];
@@ -51,17 +73,25 @@ export async function persist(
   d.revision = prev.revision + 1;
   State.parse(d);
   const keep = new Set(ids(d));
-  await db.transaction("rw", app, images, async () => {
+  await db.transaction("rw", app, images, db.table("snapshots"), async () => {
+    for (const point of await db.table<RecoveryPoint>("snapshots").toArray())
+      for (const id of point.ids) keep.add(id);
     const actual = await app.get("main");
     if (
       (actual?.revision ?? 0) !== prev.revision ||
       (actual && actual.changed !== prev.changed)
     )
       throw Error("Une autre fenêtre a modifié la liste. Recharge cette page.");
-    if (replace && [...keep].some((k) => !added.has(k)))
+    if (replace && ids(d).some((k) => !added.has(k)))
       throw Error("Photo absente");
-    if (replace) await images.clear();
-    else await images.bulkDelete(ids(prev).filter((i) => !keep.has(i)));
+    if (replace)
+      await images.bulkDelete(
+        (await images.toCollection().primaryKeys()).filter((i) => !keep.has(i)),
+      );
+    else
+      await images.bulkDelete(
+        (await images.toCollection().primaryKeys()).filter((i) => !keep.has(i)),
+      );
     for (const [id, b] of added)
       if (keep.has(id))
         await images.put(await Dexie.waitFor(b.arrayBuffer()), id);
@@ -100,9 +130,7 @@ export async function download(d: Data) {
   const metadata = new Blob([JSON.stringify(d)]);
   let size = metadata.size;
   if (size > META || ids(d).length > COUNT)
-    throw Error(
-      "Archive trop grande. Sauvegarde fractionnée non prise en charge.",
-    );
+    throw Error("Archive trop grande. Utilise l’export en plusieurs ZIP.");
   const { BlobReader, BlobWriter, ZipWriter } = await import("@zip.js/zip.js");
   const z = new ZipWriter(new BlobWriter("application/zip"), {
     level: 0,
@@ -126,67 +154,39 @@ export async function download(d: Data) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return { size: blob.size, parts: 1 };
 }
-export async function read(file: File, current: Data) {
-  if (file.size > MAX) throw Error("ZIP supérieur à 512 Mio");
-  const { BlobReader, BlobWriter, ZipReader } = await import("@zip.js/zip.js");
-  const reader = new ZipReader(new BlobReader(file), { useWebWorkers: false });
-  try {
-    const entries = new Map<string, FileEntry>();
-    let size = 0,
-      count = 0;
-    for await (const e of reader.getEntriesGenerator()) {
-      if (++count > COUNT + 2) throw Error("Trop de fichiers");
-      if (e.directory && e.filename === "photos/") continue;
-      const meta = e.filename === "gnouf.json";
-      if (
-        e.directory ||
-        entries.has(e.filename) ||
-        e.encrypted ||
-        e.compressionMethod !== 0 ||
-        e.compressedSize !== e.uncompressedSize ||
-        e.uncompressedSize > (meta ? META : PHOTO) ||
-        (!meta && !/^photos\/[\w-]{1,128}\.jpg$/.test(e.filename)) ||
-        (size += e.uncompressedSize) > MAX
-      )
-        throw Error("Entrée ZIP invalide");
-      entries.set(e.filename, e);
-    }
-    async function extract(name: string) {
-      const e = entries.get(name);
-      if (!e) throw Error("Archive incomplète");
-      return await e.getData(new BlobWriter("image/jpeg"), {
-        checkSignature: true,
-      });
-    }
-    const data = ledger(
-      migrate(JSON.parse(await (await extract("gnouf.json")).text())),
+
+export type RecoveryPoint = {
+  id: string;
+  at: number;
+  label: string;
+  data: Data;
+  ids: string[];
+  size: number;
+};
+// Doit être appelé dans la même transaction que le remplacement de l’état.
+export async function snapshotBefore(d: Data, label: string) {
+  const table = db.table<RecoveryPoint>("snapshots");
+  if ((await table.count()) >= 3)
+    throw Error(
+      "Trois points de récupération sont déjà conservés. Exporte-les ou libère-en un dans les réglages avant de restaurer.",
     );
-    if (entries.size !== ids(data).length + 1) throw Error("Fichiers en trop");
-    const blobs = new Map<string, Blob>();
-    for (const id of ids(data)) {
-      const b = await extract("photos/" + id + ".jpg");
-      const im = new Image(),
-        url = URL.createObjectURL(b);
-      try {
-        im.src = url;
-        await im.decode();
-        if (im.width > 1440 || im.height > 1440)
-          throw Error("Image trop grande");
-      } finally {
-        im.removeAttribute("src");
-        URL.revokeObjectURL(url);
-      }
-      blobs.set(id, b);
-    }
-    // Seul le catalogue déjà installé fait autorité. Garder les anciennes fiches pour les souvenirs.
-    const currentItems = current.quests.filter((q) => !q.mine && !q.archived);
-    const d = merge(
-      { ...data, version: 0 },
-      { version: current.version, items: currentItems },
+  const metadata = JSON.stringify(d);
+  if (new Blob([metadata]).size > 12 * 1024 ** 2)
+    throw Error(
+      "Point de récupération trop volumineux. Exporte une sauvegarde avant de restaurer.",
     );
-    return { d, blobs };
-  } finally {
-    await reader.close();
-  }
+  const photos = ids(d);
+  for (const id of photos)
+    if (!(await images.get(id)))
+      throw Error("Photo actuelle absente : restauration annulée");
+  await table.put({
+    id: crypto.randomUUID(),
+    at: Date.now(),
+    label,
+    data: JSON.parse(metadata),
+    ids: photos,
+    size: new Blob([metadata]).size,
+  });
 }

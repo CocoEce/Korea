@@ -60,6 +60,16 @@ test("Mise à jour PWA conserve les souvenirs et permet une réouverture hors li
     await page.getByLabel("Nom *").fill("Voyage conservé");
     await page.locator("button.cta").click();
     await expect(page.locator(".memory")).toHaveCount(1);
+    await page.getByRole("button", { name: "Quêtes", exact: true }).click();
+    await page.getByText("Ajouter", { exact: true }).click();
+    await page.getByText("Ajouter une expérience", { exact: true }).click();
+    await page
+      .getByLabel("Nom *", { exact: true })
+      .fill("Brouillon pendant mise à jour");
+    await page.locator("input[type=file]").setInputFiles("public/icon180.png");
+    await expect(
+      page.getByText("Brouillon enregistré sur cet appareil", { exact: true }),
+    ).toBeVisible();
     version = "test-v2";
     await page.evaluate(async () => {
       const r = await navigator.serviceWorker.getRegistration();
@@ -73,6 +83,22 @@ test("Mise à jour PWA conserve les souvenirs et permet une réouverture hors li
         ),
       )
       .toBeTruthy();
+    await expect(page.getByLabel("Nom *", { exact: true })).toHaveValue(
+      "Brouillon pendant mise à jour",
+    );
+    await expect(
+      page.getByRole("button", { name: "Mettre à jour", exact: true }),
+    ).toHaveCount(0);
+    await page.getByRole("button", { name: "Quêtes", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Mettre à jour", exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Mettre à jour", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: /Brouillon pendant mise à jour/ }),
+    ).toBeVisible();
     await page.close();
     const next = await context.newPage();
     await next.goto(url);
@@ -89,6 +115,14 @@ test("Mise à jour PWA conserve les souvenirs et permet une réouverture hors li
     await expect(
       next.getByText("Voyage conservé", { exact: true }),
     ).toBeVisible();
+    await next.getByRole("button", { name: "Quêtes", exact: true }).click();
+    await next
+      .getByRole("button", { name: /Brouillon pendant mise à jour/ })
+      .click();
+    await expect(next.getByLabel("Nom *", { exact: true })).toHaveValue(
+      "Brouillon pendant mise à jour",
+    );
+    await expect(next.locator(".thumbPhoto img")).toBeVisible();
   } finally {
     server.closeAllConnections();
     await new Promise((r) => server.close(r));

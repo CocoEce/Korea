@@ -1,6 +1,9 @@
 import { useState, useEffect, type ComponentType } from "react";
 import { cats, top, visitXP, type Data, type Q, type V } from "./model";
+import { fold, allTags } from "./search";
+import { LocalImage } from "./local-image";
 import { image } from "./store";
+import { Comparator } from "./comparator";
 import { TierLists } from "./tiers";
 import {
   Soup,
@@ -10,6 +13,8 @@ import {
   Ticket,
   Search,
   SlidersHorizontal,
+  Columns2,
+  Heart,
   X,
 } from "lucide-react";
 function Illustration({ c }: { c: number }) {
@@ -42,21 +47,44 @@ export function Memories({
     [photo, P] = useState(-1),
     [source, U] = useState("");
 
+  const [tag, Tag] = useState("");
+  const [heartsOnly, HeartsOnly] = useState(false);
   const [tool, Tool] = useState<"search" | "filters" | null>(null);
   const searchable = view === "Journal" || view === "Galerie";
-  const filtered = cat >= 0 || (searchable && !!(city || date));
+  const filtered =
+    heartsOnly || !!tag || cat >= 0 || (searchable && !!(city || date));
   const visits = d.visits
     .filter((v) => {
       const q = d.quests.find((q) => q.id === v.q)!;
       return (
         (cat < 0 || q.c === cat) &&
+        (!heartsOnly || d.hearts.includes(q.id)) &&
         (!date || v.day === date) &&
-        (!city || v.loc.toLowerCase().includes(city.toLowerCase())) &&
-        (q.name + " " + v.note).toLowerCase().includes(query.toLowerCase())
+        (!city || fold(v.loc).includes(fold(city))) &&
+        (!tag || [...(v.tags ?? []), ...(q.tags ?? [])].includes(tag)) &&
+        fold(
+          [
+            q.name,
+            v.note,
+            v.loc,
+            v.friend,
+            ...(v.tags ?? []),
+            ...(q.tags ?? []),
+          ].join(" "),
+        ).includes(fold(query))
       );
     })
     .sort((a, b) => b.day.localeCompare(a.day) || b.time - a.time);
   const photos = visits.flatMap((v) => v.photos.map((id) => ({ id, v })));
+  const ranked = top(d, cat).filter(
+    (x) =>
+      (!heartsOnly || d.hearts.includes(x.q.id)) &&
+      (!tag ||
+        [
+          ...(x.q.tags ?? []),
+          ...x.visits.flatMap((v) => v.tags ?? []),
+        ].includes(tag)),
+  );
   useEffect(() => {
     let active = true,
       url = "";
@@ -78,6 +106,14 @@ export function Memories({
       <div className="compact-heading">
         <h1>Souvenirs</h1>
         <div className="compact-tools">
+          <button
+            aria-label="Comparer"
+            title="Comparer deux quêtes"
+            className={view === "Comparer" ? "active-tool" : ""}
+            onClick={() => setView("Comparer")}
+          >
+            <Columns2 />
+          </button>
           {searchable && (
             <button
               className={query ? "active-tool" : ""}
@@ -166,6 +202,23 @@ export function Memories({
               </label>
             </div>
           )}
+          <label>
+            Tag des souvenirs
+            <select value={tag} onChange={(e) => Tag(e.target.value)}>
+              <option value="">Tous les tags</option>
+              {allTags(d).map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={heartsOnly}
+              onChange={(e) => HeartsOnly(e.target.checked)}
+            />
+            Mes coups de cœur
+          </label>
           <button className="soft-button" onClick={() => Tool(null)}>
             Voir les résultats
           </button>
@@ -173,6 +226,17 @@ export function Memories({
       )}
       {(filtered || (searchable && query)) && (
         <div className="active-filters">
+          {heartsOnly && (
+            <button onClick={() => HeartsOnly(false)}>
+              Coups de cœur <X />
+            </button>
+          )}
+          {tag && (
+            <button aria-label="Effacer le tag" onClick={() => Tag("")}>
+              #{tag}
+              <X />
+            </button>
+          )}
           {searchable && query && (
             <button onClick={() => S("")} aria-label="Effacer la recherche">
               « {query} » <X />
@@ -227,6 +291,20 @@ export function Memories({
                 </p>
                 <p>{v.note}</p>
                 <div className="actions">
+                  <button
+                    aria-label="Coup de cœur"
+                    aria-pressed={d.hearts.includes(q.id)}
+                    onClick={() =>
+                      commit({
+                        ...d,
+                        hearts: d.hearts.includes(q.id)
+                          ? d.hearts.filter((id) => id !== q.id)
+                          : [...d.hearts, q.id],
+                      })
+                    }
+                  >
+                    <Heart />
+                  </button>
                   <button onClick={() => edit(q, v)}>Modifier</button>
                   <button onClick={() => open(q)}>Voir la quête</button>
                   <button
@@ -248,9 +326,18 @@ export function Memories({
           <p>Tes prochaines expériences apparaîtront ici.</p>
         ))}
       {view === "Top" &&
-        (top(d, cat).length ? (
-          top(d, cat).map((x, i) => (
+        (ranked.length ? (
+          ranked.map((x, i) => (
             <button className="panel" key={x.q.id} onClick={() => open(x.q)}>
+              {(x.q.cover ??
+                x.visits.find((v) => v.photos.length)?.photos[0]) && (
+                <LocalImage
+                  id={
+                    (x.q.cover ??
+                      x.visits.find((v) => v.photos.length)?.photos[0])!
+                  }
+                />
+              )}
               <strong>
                 {i + 1}. {x.q.name}
               </strong>
@@ -310,6 +397,7 @@ export function Memories({
           )}
         </>
       )}
+      {view === "Comparer" && <Comparator d={d} Photo={Photo} />}
       {view === "Tier lists" && (
         <TierLists d={d} cat={cat} commit={commit} Photo={Photo} />
       )}

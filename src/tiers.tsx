@@ -1,4 +1,6 @@
-import { useState, useEffect, type ComponentType } from "react";
+import { useState, useEffect, useRef, type ComponentType } from "react";
+import { TierImageExport } from "./tier-image";
+import { categoryTiers, isDefaultTier } from "./category-tiers";
 import { cats, type Data } from "./model";
 import {
   Soup,
@@ -43,13 +45,37 @@ export function TierLists({
     Adding(false);
     E(false);
   }, [cat]);
-  const lists = d.tiers.filter(
+  const heading = useRef<HTMLDivElement>(null);
+  const defaults = categoryTiers(d);
+  const personal = d.tiers.filter((t) => !isDefaultTier(t.id));
+  const lists = [...defaults, ...personal].filter(
     (t) => cat < 0 || t.c === cat || t.id === active,
   );
-  const tier = lists.find((t) => t.id === active) ?? lists[0];
+  const storedTier = lists.find((t) => t.id === active) ?? lists[0];
+  const automatic = !!storedTier && isDefaultTier(storedTier.id);
+  const showBoard = () =>
+    requestAnimationFrame(() =>
+      heading.current?.scrollIntoView({ block: "start" }),
+    );
+  const realized = (id: string) => d.visits.some((v) => v.q === id);
+  const tier = storedTier
+    ? { ...storedTier, items: storedTier.items.filter((x) => realized(x.q)) }
+    : undefined;
   const completed = d.quests.filter((q) => d.visits.some((v) => v.q === q.id));
   function save(t: Tier) {
-    commit({ ...d, tiers: d.tiers.map((x) => (x.id === t.id ? t : x)) });
+    t = {
+      ...t,
+      items: [
+        ...t.items,
+        ...(storedTier?.items.filter((x) => !realized(x.q)) ?? []),
+      ],
+    };
+    commit({
+      ...d,
+      tiers: d.tiers.some((x) => x.id === t.id)
+        ? d.tiers.map((x) => (x.id === t.id ? t : x))
+        : [...d.tiers, t],
+    });
   }
   function rank(q: string, rank: Rank) {
     if (tier)
@@ -74,152 +100,70 @@ export function TierLists({
     quest = d.quests.find((q) => q.id === selected);
   return (
     <div className="tier-lists">
-      <div className="title">
-        <div>
-          <h2>Mes classements</h2>
-          <small>À ta façon, indépendamment des notes.</small>
-        </div>
-        <button
-          className="soft-button"
-          onClick={() => {
-            Creating(true);
-            E(false);
-            T("");
-            C(cat < 0 ? 0 : cat);
-          }}
-        >
-          <Plus />
-          Créer une tier list
-        </button>
+      <div
+        className="tier-category-tabs"
+        role="group"
+        aria-label="Classements par catégorie"
+      >
+        {defaults
+          .filter((t) => cat < 0 || t.c === cat)
+          .map((t) => {
+            const Icon = [Soup, Landmark, Mountain, Store, Ticket][t.c];
+            return (
+              <button
+                key={t.id}
+                aria-pressed={tier?.id === t.id}
+                className={tier?.id === t.id ? "on" : ""}
+                onClick={() => {
+                  A(t.id);
+                  S("");
+                  Adding(false);
+                  E(false);
+                  Creating(false);
+                  Delete(false);
+                }}
+              >
+                <Icon />
+                <span>{t.title}</span>
+              </button>
+            );
+          })}
       </div>
-      {(creating || editing) && (
-        <form
-          className="tier-editor"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!title.trim()) return;
-            if (creating) {
-              const t: Tier = {
-                id: crypto.randomUUID(),
-                title: title.trim(),
-                c: category,
-                items: [],
-              };
-              commit({ ...d, tiers: [...d.tiers, t] });
-              A(t.id);
-              Creating(false);
-            } else if (tier) {
-              save({ ...tier, title: title.trim(), c: category });
-              E(false);
-            }
-          }}
-        >
-          <h3>{creating ? "Nouvelle tier list" : "Modifier le classement"}</h3>
-          <label>
-            Titre de la tier list
-            <input
-              autoFocus
-              required
-              maxLength={100}
-              placeholder="Mes meilleurs ramens…"
-              value={title}
-              onChange={(e) => T(e.target.value)}
-            />
-          </label>
-          <label>
-            Catégorie de la tier list
-            <select value={category} onChange={(e) => C(+e.target.value)}>
-              {cats.map((c, i) => (
-                <option key={c} value={i}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="actions">
-            <button
-              type="button"
-              className="soft-button"
-              onClick={() => {
-                Creating(false);
-                E(false);
-              }}
-            >
-              Annuler
-            </button>
-            <button className="cta">
-              {creating ? "Créer mon classement" : "Enregistrer le classement"}
-            </button>
-          </div>
-        </form>
-      )}
-      {!lists.length && !creating && (
-        <div className="empty-card">
-          <span>🏆</span>
-          <h2>Ton voyage, ton classement</h2>
-          <p>
-            Choisis des quêtes vécues et place-les de S à D. Tu peux changer
-            d’avis à tout moment.
-          </p>
-          {!completed.length && (
-            <p>Réalise une première quête pour y ajouter des découvertes.</p>
-          )}
-        </div>
-      )}
-      {lists.length > 0 && (
-        <div className="list-switcher" aria-label="Mes tier lists">
-          {lists.map((t) => (
-            <button
-              key={t.id}
-              className={tier?.id === t.id ? "on" : ""}
-              onClick={() => {
-                A(t.id);
-                S("");
-                Adding(false);
-                E(false);
-                Delete(false);
-              }}
-            >
-              {t.title}
-              <small>{t.items.length} découvertes</small>
-            </button>
-          ))}
-        </div>
-      )}
       {tier && (
         <>
-          <div className="title">
+          <div className="title tier-board-heading" ref={heading}>
             <div>
               <h2>{tier.title}</h2>
               <small>
-                {cats[tier.c]} · {tier.items.length} découvertes
+                {tier.items.length} découvertes
+                {automatic
+                  ? " · ajoutées automatiquement"
+                  : " · " + cats[tier.c]}
               </small>
             </div>
-            <button
-              className="soft-button"
-              onClick={() => {
-                T(tier.title);
-                C(tier.c);
-                E(!editing);
-                Creating(false);
-              }}
-            >
-              Modifier
-            </button>
           </div>
-          <button
-            className="cta"
-            disabled={!completed.length}
-            onClick={() => {
-              Adding(!adding);
-              Pick([]);
-              Q("");
-            }}
-          >
-            <Plus />
-            Ajouter des découvertes
-          </button>
-          {adding && (
+          {!automatic && (
+            <>
+              <button
+                className="cta"
+                disabled={!completed.length}
+                onClick={() => {
+                  Adding(!adding);
+                  Pick([]);
+                  Q("");
+                }}
+              >
+                <Plus />
+                Ajouter des découvertes
+              </button>
+            </>
+          )}
+          {automatic && !tier.items.length && (
+            <p className="tier-auto-empty">
+              Tes découvertes de cette catégorie arriveront ici automatiquement.
+            </p>
+          )}
+          {!automatic && adding && (
             <section className="quest-picker">
               <h3>Choisis tes découvertes</h3>
               <input
@@ -435,54 +379,183 @@ export function TierLists({
                   <ArrowDown />
                   Après
                 </button>
-                <button
-                  className="danger-button"
-                  onClick={() => {
-                    save({
-                      ...tier,
-                      items: tier.items.filter((x) => x.q !== quest.id),
-                    });
-                    S("");
-                  }}
-                >
-                  Retirer
-                </button>
+                {!automatic && (
+                  <button
+                    className="danger-button"
+                    onClick={() => {
+                      save({
+                        ...tier,
+                        items: tier.items.filter((x) => x.q !== quest.id),
+                      });
+                      S("");
+                    }}
+                  >
+                    Retirer
+                  </button>
+                )}
               </div>
             </div>
           )}
-          <button
-            className="danger-button delete-list"
-            onClick={() => Delete(!deleting)}
-          >
-            Supprimer cette tier list
-          </button>
-          {deleting && (
-            <section>
-              <p>
-                Supprimer « {tier.title} » ? Tes souvenirs et tes notes sont
-                conservés.
-              </p>
-              <div className="actions">
-                <button onClick={() => Delete(false)}>Garder</button>
-                <button
-                  className="danger-button"
-                  onClick={() => {
-                    commit({
-                      ...d,
-                      tiers: d.tiers.filter((t) => t.id !== tier.id),
-                    });
-                    A("");
-                    S("");
-                    Delete(false);
-                  }}
-                >
-                  Confirmer la suppression
-                </button>
-              </div>
-            </section>
-          )}
         </>
       )}
+      {tier && <TierImageExport d={d} tier={tier} />}
+      <section className="tier-bonus">
+        <div className="title">
+          <div>
+            <h3>Listes personnelles</h3>
+            <small>Un bonus pour tes classements à thème.</small>
+          </div>
+          <button
+            className="bonus-create"
+            onClick={() => {
+              Creating(true);
+              E(false);
+              T("");
+              C(tier?.c ?? (cat < 0 ? 0 : cat));
+            }}
+          >
+            <Plus />
+            Créer une tier list
+          </button>
+        </div>
+        {(creating || editing) && (
+          <form
+            className="tier-editor"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!title.trim()) return;
+              if (creating) {
+                const t: Tier = {
+                  id: crypto.randomUUID(),
+                  title: title.trim(),
+                  c: category,
+                  items: [],
+                };
+                commit({ ...d, tiers: [...d.tiers, t] });
+                A(t.id);
+                Creating(false);
+                showBoard();
+              } else if (tier) {
+                save({ ...tier, title: title.trim(), c: category });
+                E(false);
+              }
+            }}
+          >
+            <h3>
+              {creating ? "Nouvelle tier list" : "Modifier le classement"}
+            </h3>
+            <label>
+              Titre de la tier list
+              <input
+                autoFocus
+                required
+                maxLength={100}
+                placeholder="Mes meilleurs ramens…"
+                value={title}
+                onChange={(e) => T(e.target.value)}
+              />
+            </label>
+            <label>
+              Catégorie de la tier list
+              <select value={category} onChange={(e) => C(+e.target.value)}>
+                {cats.map((c, i) => (
+                  <option key={c} value={i}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="actions">
+              <button
+                type="button"
+                className="soft-button"
+                onClick={() => {
+                  Creating(false);
+                  E(false);
+                }}
+              >
+                Annuler
+              </button>
+              <button className="cta">
+                {creating
+                  ? "Créer mon classement"
+                  : "Enregistrer le classement"}
+              </button>
+            </div>
+          </form>
+        )}
+        {personal.length > 0 && (
+          <div className="list-switcher" aria-label="Mes tier lists">
+            {personal.map((t) => (
+              <button
+                key={t.id}
+                className={tier?.id === t.id ? "on" : ""}
+                onClick={() => {
+                  A(t.id);
+                  S("");
+                  Adding(false);
+                  E(false);
+                  Delete(false);
+                  showBoard();
+                }}
+              >
+                {t.title}
+                <small>
+                  {t.items.filter((x) => realized(x.q)).length} découvertes
+                </small>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {tier && !automatic && (
+          <div className="custom-tier-management">
+            {" "}
+            <button
+              className="soft-button"
+              onClick={() => {
+                T(tier.title);
+                C(tier.c);
+                E(!editing);
+                Creating(false);
+              }}
+            >
+              Modifier
+            </button>
+            <button
+              className="danger-button delete-list"
+              onClick={() => Delete(!deleting)}
+            >
+              Supprimer cette tier list
+            </button>
+            {deleting && (
+              <section>
+                <p>
+                  Supprimer « {tier.title} » ? Tes souvenirs et tes notes sont
+                  conservés.
+                </p>
+                <div className="actions">
+                  <button onClick={() => Delete(false)}>Garder</button>
+                  <button
+                    className="danger-button"
+                    onClick={() => {
+                      commit({
+                        ...d,
+                        tiers: d.tiers.filter((t) => t.id !== tier.id),
+                      });
+                      A("");
+                      S("");
+                      Delete(false);
+                    }}
+                  >
+                    Confirmer la suppression
+                  </button>
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -1,10 +1,15 @@
-# Gnouf in Korea · MVP technique
+# Gnouf in Korea · carnet de voyage
+
+La version locale consolidée intègre les 21 avatars finaux, la Carte, les tags, la recherche globale, la fusion récupérable et les nouveaux exports. Voir [le bilan, les règles et les limites](docs/Consolidation.md) et [la validation](docs/Validation.md). Publication GitHub Pages autorisée ensuite par le propriétaire ; voir [Publication](docs/Publication.md).
+
+
+Les avatars obtenus donnent aussi accès à leur PNG dans Profil → Icône iPhone. Le téléchargement fonctionne hors connexion ; le lancement de la PWA depuis Raccourcis iOS reste non validé et n’est pas activé. Voir [les règles et la recette physique](docs/Icones-iPhone.md).
 
 ## Lancer la version incluse
 
 Décompresser complètement le dossier. Avec Node.js 24, ouvrir un terminal dans gnouf et exécuter `node local.mjs`, ou utiliser Demarrer-Windows.cmd sur Windows. Ouvrir http://127.0.0.1:4173/ sur ce même ordinateur. Ctrl+C arrête le serveur. Aucun paquet à télécharger pour ce mode. Garder la même adresse et le même navigateur pour retrouver les données. Ne pas réutiliser cette adresse pour un autre projet sans sauvegarde.
 
-Pour tester une modification, arrêter le serveur, installer les dépendances une fois avec npm ci, exécuter npm run build puis node local.mjs. Fermer tous les onglets de l’ancienne version après une première visite pour permettre au nouveau service worker de prendre la main, puis rouvrir. Ne pas effacer les données du site. Voir docs/Recette.md.
+Pour tester une modification, arrêter le serveur, installer les dépendances une fois avec npm ci, exécuter npm run build puis node local.mjs. Utiliser « Mettre à jour » lorsque la nouvelle version est prête, après avoir enregistré la saisie. Ne pas effacer les données du site. Voir docs/Recette.md.
 
 ## Essai local
 Node 24 et npm. Depuis le dossier contenant package.json, exécuter dans l’ordre
@@ -18,14 +23,14 @@ npm run preview
 
 Ouvrir l’URL locale indiquée. Pour travailler avec rechargement instantané, utiliser npm run dev. Le service worker est activé uniquement dans la version compilée. Le dossier dist inclus se sert aussi avec un serveur HTTP local. Ne pas lancer index.html par double-clic.
 
-Pour le parcours automatisé, après compilation, utiliser npx playwright install chromium puis npm run test:mobile. Playwright utilise les ports 4173 et 4174 sur 127.0.0.1. La variable CHROME permet de désigner un exécutable Chromium existant.
+Pour le parcours automatisé, après compilation, utiliser npx playwright install chromium webkit puis npm run test:mobile. Playwright utilise les ports 4173, 4174 et 4175 sur 127.0.0.1. La variable CHROME permet de désigner un exécutable Chromium existant.
 
 ## Évolution Quêtes et Souvenirs
 
-La version locale comprend Mes envies, les brouillons avec photos, le Journal par expérience, le Top, les tier lists et la Galerie. Voir [les règles de migration et la recette iPhone](docs/Evolution.md). Aucune publication automatique.
+La version locale comprend Mes envies, les brouillons avec photos, le Journal par expérience, le Top, les tier lists et la Galerie. Voir [les règles de migration et la recette iPhone](docs/Evolution.md). La publication reste une étape explicite après validation des tests.
 
 ## Choix de conception
-- Profil, Quêtes et Souvenirs, réglages par engrenage. Une figurine 3D prérendue avec trois réactions, un décor fixe, neuf tampons calculés. Aucun message d’accueil, calendrier, suivi GPS, pénalité ou compte.
+- Profil, Quêtes, Souvenirs et Carte, réglages par engrenage. Une banque de 21 avatars évolutifs, un décor fixe et neuf tampons calculés. Aucun message d’accueil, calendrier, suivi GPS, pénalité ou compte.
 - Les 25 fiches de public/catalogue.json servent uniquement aux essais. Modifier cette source, conserver les identifiants et augmenter version à chaque publication. La compilation copie le catalogue dans src/base.json pour le premier démarrage. Au lancement, une version distante valide plus récente remplace les suggestions. Les anciennes sont archivées et leurs souvenirs restent accessibles. Les identifiants me- des créations personnelles sont indépendants.
 - Une quête peut avoir plusieurs expériences, datées manuellement. XP par expérience selon un numéro de validation immuable : 100 %, 50 %, 25 %, 10 %, puis 0 %. Bonus propres à chaque expérience ; arrondi à l’entier le plus proche à la fin du calcul. Les XP historiques sont conservés sans gain rétroactif (voir docs/Evolution.md). Photos +30 %, lieu +20 %, note sur 20 +20 %, description +10 %. Une suppression recalcule les gains et peut faire perdre un niveau. Le nom seul suffit pour ajouter une envie. Les champs renseignés sur la suggestion ne rapportent aucun bonus.
 - Choix provisoires à réévaluer avant départ : 10 / 20 / 40 / 80 / 120 XP, niveaux linéaires jusqu’à 528 XP (80 % des 660 XP de base de l’échantillon). Ce seuil est fixe même si le catalogue grandit. Aucun objectif individuel obligatoire.
@@ -43,3 +48,7 @@ Sur iPhone, ouvrir l’URL HTTPS dans Safari, ajouter à l’écran d’accueil 
 - Exporter dans Fichiers, vérifier le ZIP, restaurer sur une session de test puis comparer les photos et XP.
 - Tester un catalogue supérieur, une coupure réseau, un fichier corrompu et une saturation de stockage avec des données d’essai.
 - Conserver le seuil de niveau 30. La cérémonie, le QR privé et le bilan restent hors MVP.
+
+## Fiabilité, corbeille et sauvegardes fractionnées
+
+La branche de développement ajoute la corbeille récupérable, les exports en plusieurs ZIP, le stockage estimé, le comparateur et les statistiques repliées du Profil. Voir [les règles, résultats et la recette locale](docs/Fiabilite.md). Le workflow de vérification ne contient aucun déploiement.

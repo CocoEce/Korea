@@ -1,5 +1,7 @@
 # Consolidation du MVP
 
+> Document du lot antérieur. L’état actuel et les règles plus récentes sont décrits dans [Consolidation](Consolidation.md) et [Validation](Validation.md).
+
 ## Architecture et changements
 
 - React, TypeScript, Vite et Tailwind. Les écrans et le formulaire restent dans src/main.tsx. Les 25 fiches de démonstration et la direction artistique sont conservées. Les champs ont une taille de texte adaptée au mobile et les commandes tactiles ont été agrandies. Une confirmation protège la sortie du formulaire. Une fermeture forcée peut encore perdre le brouillon.
