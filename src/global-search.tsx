@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
+import { BottomSheet } from "./bottom-sheet";
 import type { Data } from "./model";
 import { searchAll } from "./search";
 export function GlobalSearch({
@@ -33,24 +34,26 @@ export function GlobalSearch({
         <button
           aria-label="Recherche globale"
           className="soft-button"
-          onClick={() => O(!open)}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={(e) => {
+            e.currentTarget.focus();
+            O(!open);
+          }}
         >
           <Search />
         </button>
       </div>
       {open && (
-        <section className="global-search" aria-label="Recherche globale">
-          <div className="title">
-            <h2>Dans ton carnet</h2>
-            <button
-              aria-label="Fermer la recherche globale"
-              onClick={() => O(false)}
-            >
-              <X />
-            </button>
-          </div>
+        <BottomSheet
+          className="global-search"
+          title="Dans ton carnet"
+          closeLabel="Fermer la recherche globale"
+          onClose={() => O(false)}
+        >
           <input
             autoFocus
+            data-sheet-focus
             type="search"
             aria-label="Chercher dans tout le carnet"
             placeholder="Souvenir, adresse, ville, tag…"
@@ -139,7 +142,7 @@ export function GlobalSearch({
           ) : (
             <p>La recherche reste sur cet appareil.</p>
           )}
-        </section>
+        </BottomSheet>
       )}
     </>
   );

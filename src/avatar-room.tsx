@@ -1,57 +1,111 @@
-import { IPhoneIcons } from "./iphone-icon-panel";
-import { useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { AVATARS, avatarAt } from "./avatar-config";
-import type { Data } from "./model";
-export function AvatarRoom({ d, level }: { d: Data; level: number }) {
-  const [touch, T] = useState(0);
+import { useEffect, useState } from "react";
+import { useReducedMotion } from "motion/react";
+import { Moon, Sun } from "lucide-react";
+import { avatarAt } from "./avatar-config";
+import { total, threshold, type Data } from "./model";
+import { PROFILE, SCENES, seoulPeriod, type SceneKind } from "./profile-config";
+import { KoreanScene } from "./profile-scene";
+
+export function AvatarRoom({
+  d,
+  level,
+  paused = false,
+}: {
+  d: Data;
+  level: number;
+  paused?: boolean;
+}) {
   const reduced = useReducedMotion();
+  const [visible, V] = useState(!document.hidden);
+  const [period, P] = useState(seoulPeriod);
+  const [reaction, R] = useState(0);
   const current = avatarAt(d.avatarChoices, level);
-  const acquired = [
-    AVATARS[0],
-    ...d.avatarChoices.map((c) => AVATARS.find((a) => a.id === c.avatarId)!),
-  ];
+  const kind = (current.category ?? "arrival") as SceneKind;
+  const prestige = current.levelMin >= PROFILE.prestigiousFrom;
+  const running = visible && !paused && !reduced;
+  const score = total(d),
+    a = threshold(level),
+    b = threshold(level + 1);
+  useEffect(() => {
+    const changed = () => {
+      V(!document.hidden);
+      P(seoulPeriod());
+    };
+    document.addEventListener("visibilitychange", changed);
+    return () => document.removeEventListener("visibilitychange", changed);
+  }, []);
+  useEffect(() => {
+    if (!visible) return;
+    const clock = window.setInterval(
+      () => P(seoulPeriod()),
+      PROFILE.clockInterval,
+    );
+    return () => clearInterval(clock);
+  }, [visible]);
+  useEffect(() => {
+    if (!running) return;
+    const idle = window.setInterval(
+      () => R((n) => n + 1),
+      PROFILE.behaviorInterval,
+    );
+    return () => clearInterval(idle);
+  }, [running]);
   return (
-    <>
+    <div
+      className="profile-scene"
+      data-period={period}
+      data-scene={kind}
+      data-prestige={prestige}
+      data-animating={running}
+    >
+      <KoreanScene kind={kind} prestige={prestige} />
+      <div className="scene-caption">
+        <span>
+          {period === "day" ? <Sun /> : <Moon />} Séoul ·{" "}
+          {period === "day" ? "Jour" : "Nuit"}
+        </span>
+        <small>
+          {prestige ? SCENES[kind].prestigeLabel : SCENES[kind].label}
+        </small>
+      </div>
+      <h2 className="avatar-name">{current.name}</h2>
+      <div className="avatar-shadow" aria-hidden="true" />
       <button
         className="room"
         aria-label="Jouer avec la figurine"
-        onClick={() => T(touch + 1)}
+        onClick={() => R((n) => n + 1)}
       >
         <div className="avatar-breathe" key={current.id}>
-          <motion.img
-            key={touch}
+          <img
+            key={reaction}
+            className={
+              reaction ? "avatar-reaction reaction-" + (reaction % 3) : ""
+            }
             src={"./" + current.image}
             alt={current.name}
-            initial={false}
-            animate={
-              reduced || touch === 0
-                ? {}
-                : { y: [0, -15, 0], rotate: [0, touch % 2 ? 3 : -3, 0] }
-            }
-            transition={{ duration: 0.4 }}
+            draggable={false}
           />
         </div>
       </button>
-      <h2 className="avatar-name">{current.name}</h2>
-      <IPhoneIcons choices={d.avatarChoices} activeAvatarId={current.id} />
-      {acquired.length > 1 && (
-        <details className="extra-details">
-          <summary>Mes évolutions</summary>
-          <div className="avatar-history">
-            {acquired.map((a) => (
-              <figure key={a.id}>
-                <img src={"./" + a.image} alt={a.name} loading="lazy" />
-                <figcaption>
-                  {a.name}
-                  <br />
-                  <small>Niveau {a.levelMin}</small>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </details>
-      )}
-    </>
+      <div className="scene-progress">
+        <div>
+          <strong>
+            Niveau {level}
+            <small> / 30</small>
+          </strong>
+          <b>{score.toLocaleString("fr")} XP</b>
+        </div>
+        <progress
+          aria-label="Progression du niveau"
+          max={Math.max(1, b - a)}
+          value={level === 30 ? Math.max(1, b - a) : score - a}
+        />
+        <small>
+          {level === 30
+            ? "Seuil final atteint"
+            : `${b - score} XP avant le niveau ${level + 1}`}
+        </small>
+      </div>
+    </div>
   );
 }

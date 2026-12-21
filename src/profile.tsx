@@ -3,8 +3,7 @@ import { cats, total, xp, type Data } from "./model";
 export function PersonalStats({ d }: { d: Data }) {
   const rated = d.visits.filter((v) => v.rating !== null);
   return (
-    <details className="extra-details">
-      <summary>Mon voyage en chiffres</summary>
+    <div className="personal-stats">
       <div className="stats-grid">
         {[
           ["Quêtes", new Set(d.visits.map((v) => v.q)).size],
@@ -103,7 +102,7 @@ export function PersonalStats({ d }: { d: Data }) {
           </p>
         );
       })}
-    </details>
+    </div>
   );
 }
 export function LevelReward({

@@ -96,6 +96,8 @@ test("Mise à jour PWA conserve les souvenirs et permet une réouverture hors li
     await page
       .getByRole("button", { name: "Mettre à jour", exact: true })
       .click();
+    await expect(page.locator(".profile-page")).toBeVisible();
+    await page.getByRole("button", { name: "Quêtes", exact: true }).click();
     await expect(
       page.getByRole("button", { name: /Brouillon pendant mise à jour/ }),
     ).toBeVisible();

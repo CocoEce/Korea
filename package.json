@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "tsc && vite build && node precache.mjs",
     "preview": "vite preview",
-    "prebuild": "node -e \"const fs=require('fs');fs.copyFileSync('public/catalogue.json','src/base.json');fs.copyFileSync('src/avatar-manifest.json','public/avatars.json');fs.copyFileSync('src/icon-manifest.json','public/icons.json')\"",
+    "prebuild": "node -e \"const fs=require('fs');fs.copyFileSync('public/catalogue.json','src/base.json');fs.copyFileSync('src/avatar-manifest.json','public/avatars.json')\"",
     "test:mobile": "playwright test",
     "simulate": "node tools/simulate.mjs"
   },

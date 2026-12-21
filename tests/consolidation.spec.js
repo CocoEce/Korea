@@ -332,13 +332,14 @@ test("Quête et lieu supprimés restent récupérables, avec filtres du carnet",
     .click();
   expect((await state(p)).places[0].deletedAt).toBeDefined();
   await nav(p, "Profil");
-  await p.getByText("Mon voyage en chiffres", { exact: true }).click();
+  await p.getByRole("button", { name: /Statistiques/ }).click();
   await expect(
     p
       .locator(".stats-grid p")
       .filter({ hasText: "Quartiers découverts" })
       .locator("b"),
   ).toHaveText("0");
+  await p.getByLabel("Fermer le panneau", { exact: true }).click();
   await p.locator(".gear").click();
   await p.getByText("Quêtes et lieux supprimés · 1", { exact: true }).click();
   await p

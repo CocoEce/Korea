@@ -44,6 +44,7 @@ test("Brouillon avec photos hors ligne, journal, top, répétition et ZIP", asyn
     p.getByText("Brouillon enregistré sur cet appareil"),
   ).toBeVisible();
   await p.reload();
+  await click(p, "Quêtes");
   await click(p, "Brouillon · Bibimbap test");
   await expect(p.getByLabel("Souvenir ·")).toHaveValue("Une belle soirée");
   await expect(p.locator(".photos .thumbPhoto")).toHaveCount(2);
@@ -76,6 +77,7 @@ test("Brouillon avec photos hors ligne, journal, top, répétition et ZIP", asyn
   const path = await (await download).path();
   await p.locator("input[type=file]").setInputFiles(path);
   await click(p, "Souvenirs");
+  await click(p, "Journal");
   await expect(p.locator(".memory")).toHaveCount(2);
   await p.screenshot({ path: info.outputPath("journal.png"), fullPage: true });
 });

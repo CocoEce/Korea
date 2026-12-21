@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { type Data } from "./model";
 import { db, ids, image, images, type RecoveryPoint } from "./store";
 import { restoreVisit, restoreQuest } from "./lifecycle";
@@ -6,9 +6,11 @@ import { purgeQuest, purgePlace } from "./entity-trash";
 export function StorageAndTrash({
   d,
   commit,
+  advanced,
 }: {
   d: Data;
   commit: (d: Data) => Promise<void>;
+  advanced?: ReactNode;
 }) {
   const [usage, U] = useState<number | null>(null),
     [quota, Q] = useState<number | null>(null),
@@ -37,49 +39,56 @@ export function StorageAndTrash({
     (n / 1024 ** 2).toLocaleString("fr", { maximumFractionDigits: 1 }) + " Mio";
   return (
     <>
-      <section>
-        <h2>Stockage local</h2>
-        <p>
-          {d.visits.length} expériences · {ids(d).length} photos conservées
-        </p>
-        <p>Volume estimé : {mb(size)}</p>
-        <p>
-          {quota !== null && usage !== null
-            ? "Disponible estimé : " + mb(Math.max(0, quota - usage))
-            : "Espace disponible non communiqué par le navigateur"}
-        </p>
-        <p>
-          Dernière sauvegarde générée :{" "}
-          {d.backup ? new Date(d.backup).toLocaleString("fr") : "aucune"}
-        </p>
-        {quota !== null &&
-          usage !== null &&
-          (usage / quota > 0.85 || quota - usage < 30 * 1024 ** 2) && (
-            <p role="alert">
-              L’espace devient limité. Exporte une sauvegarde et vérifie tes
-              fichiers avant de libérer des photos.
-            </p>
-          )}
-      </section>
-      <details className="extra-details">
-        <summary>Préparations de sauvegarde</summary>
-        <p>
-          Une fermeture pendant une restauration peut laisser des photos
-          temporaires. Ce nettoyage conserve les souvenirs et les originaux. Une
-          restauration en cours dans une autre fenêtre devra être recommencée.
-        </p>
-        <button
-          className="soft-button"
-          onClick={async () => {
-            if (confirm("Libérer uniquement les préparations temporaires ?")) {
-              await db.table("staging").clear();
-              const e = await navigator.storage?.estimate?.();
-              U(e?.usage ?? null);
-            }
-          }}
-        >
-          Libérer les fichiers temporaires
-        </button>
+      {quota !== null &&
+        usage !== null &&
+        (usage / quota > 0.85 || quota - usage < 30 * 1024 ** 2) && (
+          <p role="alert">
+            L’espace devient limité. Exporte une sauvegarde et vérifie tes
+            fichiers avant de libérer des photos.
+          </p>
+        )}
+      <details className="extra-details advanced-settings">
+        <summary>Réglages avancés</summary>
+        {advanced}
+        <section>
+          <h2>Stockage local</h2>
+          <p>
+            {d.visits.length} expériences · {ids(d).length} photos conservées
+          </p>
+          <p>Volume estimé : {mb(size)}</p>
+          <p>
+            {quota !== null && usage !== null
+              ? "Disponible estimé : " + mb(Math.max(0, quota - usage))
+              : "Espace disponible non communiqué par le navigateur"}
+          </p>
+          <p>
+            Dernière sauvegarde générée :{" "}
+            {d.backup ? new Date(d.backup).toLocaleString("fr") : "aucune"}
+          </p>
+        </section>
+        <details className="extra-details">
+          <summary>Préparations de sauvegarde</summary>
+          <p>
+            Une fermeture pendant une restauration peut laisser des photos
+            temporaires. Ce nettoyage conserve les souvenirs et les originaux.
+            Une restauration en cours dans une autre fenêtre devra être
+            recommencée.
+          </p>
+          <button
+            className="soft-button"
+            onClick={async () => {
+              if (
+                confirm("Libérer uniquement les préparations temporaires ?")
+              ) {
+                await db.table("staging").clear();
+                const e = await navigator.storage?.estimate?.();
+                U(e?.usage ?? null);
+              }
+            }}
+          >
+            Libérer les fichiers temporaires
+          </button>
+        </details>
       </details>
       <details className="extra-details">
         <summary>Corbeille · {d.trash.length} souvenirs</summary>

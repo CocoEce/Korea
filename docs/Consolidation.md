@@ -55,7 +55,7 @@ Un événement traversant plusieurs paliers est découpé selon les XP nécessai
 
 Pour les anciens joueurs, le journal est rejoué de façon déterministe. Une reconstruction issue d’anciens événements agrégés est indiquée comme telle, avec `at: null` : aucune date exacte de déblocage n’est inventée. Les très anciens montants agrégés sans référence de visite ne permettent pas toujours de séparer précisément les bonus historiques ; cette limite ne modifie pas les XP du joueur. Les choix persistés ont ensuite priorité sur tout recalcul.
 
-Le Profil montre l’avatar actuel, son nom exact, niveau/barre, tampons existants et l’historique des avatars déjà obtenus. Aucun arbre des futurs surnoms. La respiration CSS s’arrête après trois cycles ; le toucher produit un bref rebond. La réduction des animations est respectée. Les illustrations publiques ne sont pas présentées comme secrètes.
+Le Profil a depuis été revu dans le [Lot 1](Profil-Lot1.md) : scène immersive, respiration continue en visibilité seulement et albums en panneaux. Aucun arbre des futurs surnoms. Les illustrations publiques ne sont pas présentées comme secrètes.
 
 ## Carte, relations et confidentialité réseau
 
@@ -117,6 +117,6 @@ Le formulaire de lieu conserve sa saisie entre onglets et avertit à la fermetur
 
 Restent volontairement reportés : catalogue final, équilibrage des niveaux/trophées, quêtes secrètes, cérémonie/bilan verrouillé, animation élaborée de transformation et tests de milliers de photos sur six mois. Les avatars fournis sont intégrés maintenant ; aucune nouvelle illustration n’a été générée. Les collections autonomes restent abandonnées. Le bundle principal reste volumineux (environ 814 ko minifiés) ; Vite signale ce dépassement. Le chargement différé de domaines supplémentaires reste une optimisation possible. Les gros volumes doivent être validés sur le téléphone avant de considérer l’app prête pour six mois d’archives privées.
 
-## Extension des icônes iPhone
+## Retrait du module d’icônes
 
-Les 21 PNG fournis sont intégrés aux avatars effectivement obtenus, dans une section repliée du Profil. Le téléchargement est local et disponible hors connexion. Aucun changement de progression ou d’identité de la PWA. Le lancement via Raccourcis reste non validé et sa procédure n’est pas activée. Voir [les choix, fichiers et contrôles](Icones-iPhone.md).
+Le module facultatif d’icônes a été retiré à la demande du propriétaire dans le [Lot 1](Profil-Lot1.md). L’icône PWA et les 21 avatars restent présents.

@@ -51,7 +51,7 @@ export function Navigation({
             onClick={() => onNavigate(name)}
           >
             <Icon />
-            {i !== 4 && name}
+            <span>{name}</span>
           </button>
         );
       })}

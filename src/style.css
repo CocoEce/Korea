@@ -107,19 +107,6 @@ section,
   border-radius: 18px;
   margin: 12px 0;
 }
-.room {
-  display: grid;
-  place-items: end center;
-  width: 100%;
-  aspect-ratio: 180/112;
-  background: url("./seoul.svg") center/cover;
-  border-radius: 12px;
-}
-.room img {
-  width: 37%;
-  margin-bottom: 7%;
-  transform-origin: bottom;
-}
 .progress {
   margin-top: 12px;
 }
@@ -1525,26 +1512,6 @@ nav svg {
 
 /* Leaflet uses measured SVG dimensions, independent of the icon rule. */
 .geo-map .leaflet-overlay-pane svg { width: auto; height: auto; max-width: none; }
-.avatar-name { text-align:center; font-size:1.35rem; margin:14px 0 8px; }
-.room .avatar-breathe { width:37%; margin-bottom:5%; animation:gnouf-breathe 5s ease-in-out 3; transform-origin:bottom; }
-.room .avatar-breathe img { width:100%; margin-bottom:0; }
-.avatar-history { display:flex; gap:12px; overflow-x:auto; padding:12px 0; }
-.avatar-history figure { flex:0 0 105px; margin:0; text-align:center; font-size:12px; }
-.avatar-history img { height:110px; width:100%; object-fit:contain; }
-@keyframes gnouf-breathe { 50% { transform:scale(1.015) translateY(-2px); } }
-@media (prefers-reduced-motion:reduce) { .room .avatar-breathe { animation:none; } }
 
 .checkbox-row { display:flex; align-items:center; gap:10px; }
 .checkbox-row input[type="checkbox"] { width:24px; height:24px; min-height:24px; accent-color:#134a48; flex:0 0 24px; }
-
-.iphone-icons { margin:10px 0; }
-.iphone-icons > summary { font-size:13px; }
-.iphone-icon-preview { display:block; width:160px; max-width:100%; height:auto; border-radius:28px; margin:14px auto; }
-.icon-name { text-align:center; font-weight:650; }
-.icon-actions { flex-wrap:wrap; justify-content:center; margin:12px 0; }
-.icon-actions a { display:inline-flex; align-items:center; justify-content:center; min-height:44px; }
-.iphone-icon-collection { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; }
-.iphone-icon-collection button { padding:10px; border-radius:14px; background:#e6eee5; font-size:12px; min-height:44px; }
-.iphone-icon-collection button[aria-pressed="true"] { outline:2px solid #134a48; outline-offset:1px; }
-.iphone-icon-collection img { width:80px; max-width:100%; height:auto; border-radius:15px; margin:0 auto 8px; }
-.obtained-icons summary, .icon-shortcuts-help summary { padding:12px 0; font-size:13px; cursor:pointer; }

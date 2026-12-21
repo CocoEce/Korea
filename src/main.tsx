@@ -1,6 +1,6 @@
-import { AvatarRoom } from "./avatar-room";
+import { ImmersiveProfile } from "./immersive-profile";
 import { createRoot } from "react-dom/client";
-import { useState as state, useEffect, useRef } from "react";
+import { useState as state, useEffect, useLayoutEffect, useRef } from "react";
 import {
   Search,
   X,
@@ -41,13 +41,13 @@ import {
   xp,
   level,
   total,
-  threshold,
   type Data,
   type Q,
   type V,
 } from "./model";
 import { load, update, persist, image, resize } from "./store";
 import "./style.css";
+import "./profile.css";
 import { cleanCovers } from "./media-refs";
 import { QuestOrganization } from "./quest-organization";
 import { GAME } from "./game-config";
@@ -60,7 +60,7 @@ import { fold, allTags } from "./search";
 import { ExperienceForm } from "./experience-form";
 import { Navigation } from "./navigation";
 import { trashQuest, moveToTrash, recordTransition } from "./lifecycle";
-import { PersonalStats, LevelReward } from "./profile";
+import { LevelReward } from "./profile";
 import { StorageAndTrash } from "./settings";
 import { BackupSettings } from "./backup-settings";
 import { Memories } from "./memories";
@@ -193,13 +193,14 @@ function App({ start }: { start: Data }) {
   );
   const requestedUpdate = useRef(false);
   const [questTag, QT] = state("");
+  const [memoriesVisited, SeenMemories] = state(false);
   const [questSearch, QS] = state(false);
   const [recent, Recent] = state<Q | null>(null);
   const [celebration, Celebrate] = state<{ name: string; xp: number } | null>(
     null,
   );
   const [d, set] = state(start),
-    [tab, T] = state("Quêtes"),
+    [tab, T] = state("Profil"),
     [c, C] = state(0),
     [filter, F] = state(0),
     [envyCat, EC] = state(-1),
@@ -210,7 +211,6 @@ function App({ start }: { start: Data }) {
     [v, Vset] = state<V | null>(null),
     [busy, B] = state(false),
     [msg, M] = state(""),
-    [stamp, A] = state(-1),
     [later, L] = state(false),
     [offline, O] = state(false);
   const blobs = useRef(new Map<string, Blob>()),
@@ -271,6 +271,7 @@ function App({ start }: { start: Data }) {
       clearTimeout(timer);
     };
   }, [q, v, tab]);
+  const scrollPositions = useRef<Record<string, number>>({});
   async function go(t: string) {
     if (tab === "Édition" && dirty.current) {
       while (lock.current)
@@ -297,10 +298,15 @@ function App({ start }: { start: Data }) {
       dirty.current = false;
     }
 
+    if (t === tab) return;
+    scrollPositions.current[tab] = window.scrollY;
+    if (t === "Souvenirs") SeenMemories(true);
     Recent(null);
     T(t);
-    window.scrollTo(0, 0);
   }
+  useLayoutEffect(() => {
+    window.scrollTo(0, scrollPositions.current[tab] ?? 0);
+  }, [tab]);
   async function run(f: () => Promise<void>, quiet = false) {
     if (lock.current) return;
     lock.current = true;
@@ -443,9 +449,7 @@ function App({ start }: { start: Data }) {
   }, [pending, busy, tab, d]);
   const done = d.quests.filter((x) => d.visits.some((y) => y.q === x.id)),
     score = total(d),
-    lvl = level(score),
-    a = threshold(lvl),
-    b = threshold(lvl + 1);
+    lvl = level(score);
   const everDone = (x: Q) =>
     (d.counters[x.id] ?? 0) > 0 ||
     d.visits.some((v) => v.q === x.id) ||
@@ -609,25 +613,9 @@ function App({ start }: { start: Data }) {
       {s}
     </option>
   ));
-  const progress = (
-    <div className="progress">
-      <div className="flex items-center justify-between">
-        <strong>
-          Niveau {lvl} <small>/ 30</small>
-        </strong>
-        <b>{score} XP</b>
-      </div>
-      <progress max={b - a} value={lvl === 30 ? b - a : score - a} />
-      <small>
-        {lvl === 30
-          ? "Seuil final atteint"
-          : b - score + " XP avant le niveau " + (lvl + 1)}
-      </small>
-    </div>
-  );
   const back = () => go(tab === "Édition" && known ? "Fiche" : "Quêtes");
   return (
-    <main>
+    <main className={tab === "Profil" ? "profile-page" : undefined}>
       <fieldset disabled={busy}>
         <Navigation tab={tab} onNavigate={go} />
         <GlobalSearch
@@ -672,37 +660,8 @@ function App({ start }: { start: Data }) {
         )}
         {reward > 0 && <LevelReward level={reward} onClose={() => Reward(0)} />}
         {tab === "Profil" && (
-          <>
-            <section>
-              <AvatarRoom d={d} level={lvl} />
-              {progress}
-            </section>
-            <div className="title">
-              <h2>Album de tampons</h2>
-              <b>{badges.filter((x) => x[2] >= x[3]).length} / 9</b>
-            </div>
-            <div className="album">
-              {badges.map(([Icon, name, n, m, txt], j) => (
-                <button
-                  key={j}
-                  className={n >= m ? "won" : ""}
-                  onClick={() => A(stamp === j ? -1 : j)}
-                >
-                  <Icon />
-                  <b>{name}</b>
-                  <small>
-                    {stamp === j
-                      ? n + " / " + m + " " + txt
-                      : n >= m
-                        ? "Obtenu"
-                        : n + " / " + m}
-                  </small>
-                </button>
-              ))}
-            </div>
-          </>
+          <ImmersiveProfile d={d} level={lvl} badges={badges} />
         )}
-        {tab === "Profil" && <PersonalStats d={d} />}
         {tab === "Quêtes" && d.drafts.length > 0 && (
           <section>
             <h2>Brouillons</h2>
@@ -1182,14 +1141,16 @@ function App({ start }: { start: Data }) {
             </button>
           </motion.section>
         )}
-        {tab === "Souvenirs" && (
-          <Memories
-            d={d}
-            Photo={Photo}
-            open={open}
-            edit={(q, v) => edit(q, v)}
-            commit={(next) => run(() => commit(next))}
-          />
+        {memoriesVisited && (
+          <div hidden={tab !== "Souvenirs"}>
+            <Memories
+              d={d}
+              Photo={Photo}
+              open={open}
+              edit={(q, v) => edit(q, v)}
+              commit={(next) => run(() => commit(next))}
+            />
+          </div>
         )}
         <div hidden={tab !== "Carte"}>
           <MapView
@@ -1208,6 +1169,11 @@ function App({ start }: { start: Data }) {
         {tab === "Réglages" && (
           <>
             <h1>Réglages</h1>
+            <p className="app-status">
+              {offline
+                ? "Mode hors ligne prêt"
+                : "Cache hors ligne non confirmé"}
+            </p>
             <BackupSettings
               d={d}
               getCurrent={() => dataRef.current}
@@ -1221,38 +1187,38 @@ function App({ start }: { start: Data }) {
               }}
             />
             <MergeRecovery d={d} commit={featureCommit} />
-            <StorageAndTrash d={d} commit={(next) => run(() => commit(next))} />
-            <section>
-              <h2>Application</h2>
-              <p>
-                Catalogue v{d.version} ·{" "}
-                {offline
-                  ? "Mode hors ligne prêt"
-                  : "Cache hors ligne non confirmé"}
-              </p>
-              <button
-                className="back"
-                onClick={() =>
-                  run(async () => {
-                    let next = await update(d);
-                    if (next === d) return tell("Catalogue à jour");
-                    await persist(d, next);
-                    set(next);
-                    tell("Catalogue v" + next.version);
-                  })
-                }
-              >
-                Vérifier le catalogue
-              </button>
-              {d.hidden.length > 0 && (
-                <button
-                  className="back"
-                  onClick={() => run(() => commit({ ...d, hidden: [] }))}
-                >
-                  Réafficher les suggestions masquées ({d.hidden.length})
-                </button>
-              )}
-            </section>
+            <StorageAndTrash
+              d={d}
+              commit={(next) => run(() => commit(next))}
+              advanced={
+                <section>
+                  <h2>Application</h2>
+                  <p>Catalogue v{d.version}</p>
+                  <button
+                    className="back"
+                    onClick={() =>
+                      run(async () => {
+                        let next = await update(d);
+                        if (next === d) return tell("Catalogue à jour");
+                        await persist(d, next);
+                        set(next);
+                        tell("Catalogue v" + next.version);
+                      })
+                    }
+                  >
+                    Vérifier le catalogue
+                  </button>
+                  {d.hidden.length > 0 && (
+                    <button
+                      className="back"
+                      onClick={() => run(() => commit({ ...d, hidden: [] }))}
+                    >
+                      Réafficher les suggestions masquées ({d.hidden.length})
+                    </button>
+                  )}
+                </section>
+              }
+            />
           </>
         )}
       </fieldset>

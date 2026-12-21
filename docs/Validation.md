@@ -15,7 +15,6 @@
 | Sélection de couverture/export PNG WebKit répétés | Trois parcours consécutifs supplémentaires réussis |
 | Production Vite + génération du service worker | Réussie |
 | Décodage des 21 PNG 512 × 512 et téléchargement exact | Réussi sur les deux moteurs, sous `/Korea/`, hors connexion |
-| Lancement via Raccourcis iOS dans la PWA installée | **Non validé**, instructions de lancement non activées conformément au choix du propriétaire |
 | Décodage des 21 WebP en 768 × 1024 | Réussi sur les deux moteurs, sous `/Korea/`, hors connexion |
 | Catalogue public et copie de démarrage | Identiques, aucune quête ajoutée |
 | Manifeste source et copie publique | Identiques |
@@ -25,9 +24,9 @@
 
 L’environnement local dispose de Node ; l’installation a utilisé une CLI npm temporaire. Les commandes de compilation ont été exécutées directement avec les binaires TypeScript/Vite du projet puis `node precache.mjs`. Le workflow préparé utilise les commandes npm standards sur Node 24.
 
-## Extension icônes iPhone
+## Refonte locale ultérieure
 
-Les trois tests métier et six parcours navigateur ajoutés contrôlent la correspondance 1:1, les 21 PNG 512 × 512, les noms et aperçus obtenus uniquement, les fichiers téléchargés exacts, les données/XP inchangés, le retour après rechargement, rétrogradation et import, le cache sous `/Korea/` et l’ouverture de l’image seule. Le partage natif est simulé pour vérifier les branches succès, annulation et erreur : ce n’est pas une recette de Raccourcis ou du partage iOS physique. Aucun lien de lancement expérimental ni remplacement automatique de l’icône installée. Voir [Icones-iPhone.md](Icones-iPhone.md).
+Les résultats ci-dessus sont ceux de la livraison antérieure. Le module d’icônes et ses tests ont depuis été retirés. Voir la validation du [Lot 1 Profil](Profil-Lot1.md) pour la prévisualisation locale actuelle.
 
 ## Parcours vérifiés
 

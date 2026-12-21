@@ -3,7 +3,7 @@
 La version locale consolidée intègre les 21 avatars finaux, la Carte, les tags, la recherche globale, la fusion récupérable et les nouveaux exports. Voir [le bilan, les règles et les limites](docs/Consolidation.md) et [la validation](docs/Validation.md). Publication GitHub Pages autorisée ensuite par le propriétaire ; voir [Publication](docs/Publication.md).
 
 
-Les avatars obtenus donnent aussi accès à leur PNG dans Profil → Icône iPhone. Le téléchargement fonctionne hors connexion ; le lancement de la PWA depuis Raccourcis iOS reste non validé et n’est pas activé. Voir [les règles et la recette physique](docs/Icones-iPhone.md).
+Le [Lot 1 de refonte du profil](docs/Profil-Lot1.md) est une prévisualisation locale en attente de validation : scène immersive, albums en panneaux et navigation compacte. Le module d’icônes iPhone a été retiré ; l’icône d’installation de la PWA est conservée.
 
 ## Lancer la version incluse
 
@@ -30,7 +30,7 @@ Pour le parcours automatisé, après compilation, utiliser npx playwright instal
 La version locale comprend Mes envies, les brouillons avec photos, le Journal par expérience, le Top, les tier lists et la Galerie. Voir [les règles de migration et la recette iPhone](docs/Evolution.md). La publication reste une étape explicite après validation des tests.
 
 ## Choix de conception
-- Profil, Quêtes, Souvenirs et Carte, réglages par engrenage. Une banque de 21 avatars évolutifs, un décor fixe et neuf tampons calculés. Aucun message d’accueil, calendrier, suivi GPS, pénalité ou compte.
+- Profil à l’ouverture, Quêtes, Souvenirs, Carte et Réglages. Une banque de 21 avatars évolutifs, cinq décors coréens jour/nuit et neuf tampons calculés accessibles dans leur album. Aucun calendrier, suivi GPS, pénalité ou compte.
 - Les 25 fiches de public/catalogue.json servent uniquement aux essais. Modifier cette source, conserver les identifiants et augmenter version à chaque publication. La compilation copie le catalogue dans src/base.json pour le premier démarrage. Au lancement, une version distante valide plus récente remplace les suggestions. Les anciennes sont archivées et leurs souvenirs restent accessibles. Les identifiants me- des créations personnelles sont indépendants.
 - Une quête peut avoir plusieurs expériences, datées manuellement. XP par expérience selon un numéro de validation immuable : 100 %, 50 %, 25 %, 10 %, puis 0 %. Bonus propres à chaque expérience ; arrondi à l’entier le plus proche à la fin du calcul. Les XP historiques sont conservés sans gain rétroactif (voir docs/Evolution.md). Photos +30 %, lieu +20 %, note sur 20 +20 %, description +10 %. Une suppression recalcule les gains et peut faire perdre un niveau. Le nom seul suffit pour ajouter une envie. Les champs renseignés sur la suggestion ne rapportent aucun bonus.
 - Choix provisoires à réévaluer avant départ : 10 / 20 / 40 / 80 / 120 XP, niveaux linéaires jusqu’à 528 XP (80 % des 660 XP de base de l’échantillon). Ce seuil est fixe même si le catalogue grandit. Aucun objectif individuel obligatoire.

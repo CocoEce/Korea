@@ -10,6 +10,10 @@ test("Sauvegarde fractionnée : partie absente et restauration complète avec ph
     await d.accept();
   });
   await page.goto("http://127.0.0.1:4175/");
+  await page
+    .locator("nav")
+    .getByRole("button", { name: "Quêtes", exact: true })
+    .click();
   await page.getByText("Ajouter", { exact: true }).click();
   await page.getByText("Ajouter une expérience", { exact: true }).click();
   await page.getByLabel("Nom *").fill("Voyage fractionné");
@@ -89,6 +93,10 @@ test("Erreur de stockage : formulaire conservé et validation ultérieure sans d
 }) => {
   page.on("dialog", (d) => d.accept());
   await page.goto("http://127.0.0.1:4175/");
+  await page
+    .locator("nav")
+    .getByRole("button", { name: "Quêtes", exact: true })
+    .click();
   await page.getByText("Ajouter", { exact: true }).click();
   await page.getByText("Ajouter une expérience", { exact: true }).click();
   await page.getByLabel("Nom *").fill("Saisie protégée");
@@ -117,6 +125,10 @@ test("Restauration interrompue : transaction annulée sans perdre les photos act
 }) => {
   page.on("dialog", (d) => d.accept());
   await page.goto("http://127.0.0.1:4175/");
+  await page
+    .locator("nav")
+    .getByRole("button", { name: "Quêtes", exact: true })
+    .click();
   await page.getByText("Ajouter", { exact: true }).click();
   await page.getByText("Ajouter une expérience", { exact: true }).click();
   await page.getByLabel("Nom *").fill("Photo protégée");
@@ -196,6 +208,6 @@ test("Difficultés réellement enregistrées, statistiques et animation non rejo
   await page.reload();
   await expect(page.locator(".level-reward")).toHaveCount(0);
   await page.getByRole("button", { name: "Profil", exact: true }).click();
-  await page.getByText("Mon voyage en chiffres", { exact: true }).click();
+  await page.getByRole("button", { name: /Statistiques/ }).click();
   await expect(page.locator(".stats-grid")).toContainText("5");
 });

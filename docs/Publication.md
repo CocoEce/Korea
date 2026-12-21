@@ -1,5 +1,7 @@
 # Publication pour la recette iPhone
 
+> Historique de la livraison précédente. Le [Lot 1 Profil](Profil-Lot1.md) reste local et attend une nouvelle validation avant toute publication.
+
 Le propriétaire a autorisé le push et la mise à jour GitHub Pages pour tester sur iPhone. Cette autorisation remplace la consigne de rester exclusivement en local pour cette livraison.
 
 - Dépôt : https://github.com/CocoEce/Korea
@@ -14,9 +16,7 @@ Le code livré a passé 42 tests métier/migration, 52 parcours Chromium/WebKit,
 
 Ouvrir l’icône déjà installée de Gnouf, avec le réseau disponible. Si elle propose **Mettre à jour**, enregistrer les saisies puis utiliser ce bouton. Si l’ancienne version ne possède pas ce bouton, fermer complètement ses fenêtres puis rouvrir l’icône après une première ouverture en ligne, pour laisser le nouveau cache s’activer. Ne pas désinstaller la PWA ni effacer les données du site.
 
-Dans Profil, ouvrir **Icône iPhone**, puis **Enregistrer l’icône**. Attendre **Mode hors ligne prêt** dans Réglages avant un essai en mode avion.
-
-La personnalisation du lancement via Raccourcis reste **non validée** et sa procédure n’est pas activée dans l’app. Les PNG se téléchargent indépendamment de ce lancement. Continuer à utiliser l’icône originale pour accéder au carnet ; la recette physique reste décrite dans [Icones-iPhone.md](Icones-iPhone.md).
+Attendre **Mode hors ligne prêt** dans Réglages avant un essai en mode avion. Le module facultatif d’icônes a depuis été retiré de la prévisualisation locale, sans publication ; l’icône PWA reste conservée. Voir [Lot 1](Profil-Lot1.md).
 
 ## Reproduire une publication
 

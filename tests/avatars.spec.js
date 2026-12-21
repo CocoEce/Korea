@@ -28,9 +28,10 @@ test("Avatar obtenu : palier 6, rétrogradation, restauration et choix conservé
     "animation-name",
     "none",
   );
-  await p.getByText("Mes évolutions", { exact: true }).click();
+  await p.getByRole("button", { name: /Évolutions/ }).click();
   await expect(p.locator(".avatar-history figure")).toHaveCount(2);
   await expect(p.locator(".avatar-history")).not.toContainText("Bulgognouf");
+  await p.getByLabel("Fermer le panneau", { exact: true }).click();
   const choices = await p.evaluate(async () => {
     const { load } = await import("/src/store.ts");
     return (await load()).avatarChoices;
