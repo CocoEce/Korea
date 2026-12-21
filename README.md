@@ -3,7 +3,7 @@
 La version locale consolidée intègre les 21 avatars finaux, la Carte, les tags, la recherche globale, la fusion récupérable et les nouveaux exports. Voir [le bilan, les règles et les limites](docs/Consolidation.md) et [la validation](docs/Validation.md). Publication GitHub Pages autorisée ensuite par le propriétaire ; voir [Publication](docs/Publication.md).
 
 
-Le [Lot 1 de refonte du profil](docs/Profil-Lot1.md) est une prévisualisation locale en attente de validation : scène immersive, albums en panneaux et navigation compacte. Le module d’icônes iPhone a été retiré ; l’icône d’installation de la PWA est conservée.
+Le [Lot 1 de refonte du profil](docs/Profil-Lot1.md) est une prévisualisation autorisée sur GitHub Pages pour les essais sur iPhone : scène immersive, albums en panneaux et navigation compacte. Le module d’icônes iPhone a été retiré ; l’icône d’installation de la PWA est conservée.
 
 ## Lancer la version incluse
 
