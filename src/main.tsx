@@ -41,6 +41,10 @@ import "./style.css";
 import "./profile.css";
 import "./quests.css";
 import "./memories.css";
+import "./evolution.css";
+import { EvolutionReveal } from "./evolution-reveal";
+import { newLiveUnlocks } from "./evolution-events";
+import type { AvatarUnlock } from "./avatar-config";
 import { cleanCovers } from "./media-refs";
 import { QuestOrganization } from "./quest-organization";
 import { GAME } from "./game-config";
@@ -179,6 +183,7 @@ function Photo({
 let thumbQueue: Promise<void> = Promise.resolve();
 function App({ start }: { start: Data }) {
   const [reward, Reward] = state(0);
+  const [evolutions, Evolutions] = state<AvatarUnlock[]>([]);
   const [placeRequest, RequestPlace] = state("");
   const [geoDirty, GeoDirty] = state(false);
   const [readyUpdate, ReadyUpdate] = state<ServiceWorkerRegistration | null>(
@@ -334,6 +339,18 @@ function App({ start }: { start: Data }) {
       B(false);
     }
   }
+  async function mutateMemories(change: (current: Data) => Data) {
+    // A quiet transaction may still be finishing when the album appears.
+    // Wait for it and derive the change from the latest persisted state.
+    B(true);
+    try {
+      while (lock.current)
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      await run(() => commit(change(dataRef.current)));
+    } finally {
+      B(false);
+    }
+  }
   async function commit(
     next: Data,
     added = new Map<string, Blob>(),
@@ -363,6 +380,9 @@ function App({ start }: { start: Data }) {
     };
     next = replace ? ledger(next, now) : recordTransition(prev, next, now);
     await persist(prev, next, added, replace);
+    const unlocked = newLiveUnlocks(prev, next, replace);
+    if (replace) Evolutions([]);
+    else if (unlocked.length) Evolutions((queue) => [...queue, ...unlocked]);
     dataRef.current = next;
     set(next);
     const selected = next.quests.find((x) => x.id === q.id);
@@ -692,6 +712,13 @@ function App({ start }: { start: Data }) {
           </aside>
         )}
         {reward > 0 && <LevelReward level={reward} onClose={() => Reward(0)} />}
+        {evolutions[0] && (
+          <EvolutionReveal
+            key={evolutions[0].avatarId}
+            choice={evolutions[0]}
+            onClose={() => Evolutions((queue) => queue.slice(1))}
+          />
+        )}
         {tab === "Profil" && (
           <ImmersiveProfile d={d} level={lvl} badges={badges} />
         )}
@@ -968,7 +995,7 @@ function App({ start }: { start: Data }) {
               open={open}
               edit={(q, v) => edit(q, v)}
               repeat={(q) => edit(q, moment(q, vs(q)))}
-              commit={(next) => run(() => commit(next))}
+              commit={mutateMemories}
             />
           </div>
         )}
@@ -1000,6 +1027,8 @@ function App({ start }: { start: Data }) {
               run={run}
               commit={(next) => commit(next)}
               onRestore={(next) => {
+                Evolutions([]);
+                Reward(0);
                 dataRef.current = next;
                 set(next);
                 clear();
@@ -1014,6 +1043,11 @@ function App({ start }: { start: Data }) {
                 <section>
                   <h2>Application</h2>
                   <p>Catalogue v{d.version}</p>
+                  <p>
+                    <a href="./progression.html">
+                      Atelier de progression · simulation fictive
+                    </a>
+                  </p>
                   <button
                     className="back"
                     onClick={() =>

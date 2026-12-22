@@ -1,6 +1,6 @@
 # Lot 3 — Souvenirs, prévisualisation locale
 
-Branche `codex/souvenirs-lot3`, issue du Lot 2 local. **Aucun push ni publication de ce lot.** La validation du propriétaire est attendue avant publication et avant le Lot 4. Le site GitHub Pages reste sur la livraison précédemment autorisée du Lot 1.
+Branche `codex/souvenirs-lot3`, commit `833912a`, issue du Lot 2 local. **Aucun push ni publication de ce lot.** Le propriétaire a ensuite autorisé le [Lot 4](Progression-Lot4.md) en local. La publication reste soumise à sa validation. Le site GitHub Pages reste sur la livraison précédemment autorisée du Lot 1.
 
 ## Journal et consultation
 

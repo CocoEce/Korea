@@ -7,7 +7,9 @@ Le [Lot 1 de refonte du profil](docs/Profil-Lot1.md) est une prévisualisation a
 
 Le [Lot 2 Quêtes et expériences](docs/Quetes-Experiences-Lot2.md) est une prévisualisation **locale non publiée** : listes compactes, tris, brouillons, photos et aperçu du delta XP. La validation du propriétaire est attendue avant publication.
 
-Le [Lot 3 Souvenirs](docs/Souvenirs-Lot3.md) poursuit cette prévisualisation locale : journal mensuel, modes photo et compact, filtres communs, Top, tier lists tactiles et comparateur. Aucun de ces deux lots n’est publié ; le Lot 3 est présenté pour validation avant le Lot 4.
+Le [Lot 3 Souvenirs](docs/Souvenirs-Lot3.md) poursuit cette prévisualisation locale : journal mensuel, modes photo et compact, filtres communs, Top, tier lists tactiles et comparateur. Aucun de ces deux lots n’est publié.
+
+Le [Lot 4 Progression](docs/Progression-Lot4.md) ajoute un atelier indépendant sur `progression.html`, huit profils fictifs et trois courbes proposées, ainsi que la révélation des avatars nouvellement acquis. **Les seuils du vrai carnet restent à 528 XP au niveau 30** jusqu’à validation de la proposition. Aucun de ces lots n’est publié automatiquement.
 
 ## Lancer la version incluse
 

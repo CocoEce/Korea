@@ -38,6 +38,10 @@ export function reconcileAvatars(
   mode: "live" | "replay" = "replay",
   thresholds = GAME.thresholds,
   method: "raw" | "units" | "sqrt" = GAME.influence.method,
+  options = {
+    geography: GAME.influence.geography,
+    geographyCap: GAME.influence.geographyCap,
+  },
 ): Data {
   const choices = [...d.avatarChoices];
   const pieces = new Map<
@@ -75,16 +79,30 @@ export function reconcileAvatars(
       const branch = AVATAR_RULES.categoryBranch[p.c];
       if (branch === undefined) continue;
       const scale =
-        method === "raw"
-          ? 1
-          : GAME.influence.method === "sqrt"
-            ? Math.sqrt(p.base)
-            : p.base;
+        method === "raw" ? 1 : method === "sqrt" ? Math.sqrt(p.base) : p.base;
       historical[branch] +=
         (Math.max(0, p.xp) / scale) * (GAME.influence.weights[p.c] ?? 1);
       recent[branch] +=
         (Math.max(0, Math.min(p.xp, p.recent)) / scale) *
         (GAME.influence.weights[p.c] ?? 1);
+    }
+    // Geography is a separate, bounded contribution. With no quest influence
+    // in a window it cannot select a branch on its own. Live weight remains 0.
+    for (const [vector, field] of [
+      [historical, "xp"],
+      [recent, "recent"],
+    ] as const) {
+      const quests = vector.reduce((n, x) => n + x, 0);
+      const geo = [...pieces.values()]
+        .filter((p) => p.c === -1)
+        .reduce(
+          (n, p) =>
+            n +
+            (Math.max(0, p[field]) / GAME.influence.geographyUnitXP) *
+              options.geography,
+          0,
+        );
+      vector[2] += Math.min(geo, quests * options.geographyCap);
     }
     return chooseBranch(historical, recent);
   };
@@ -104,7 +122,7 @@ export function reconcileAvatars(
     const reconstructed =
       e.action === "migration" || (!e.action && e.delta > 0);
     if (e.delta <= 0) {
-      if (!e.geo && e.delta < 0 && e.action !== "bonus") {
+      if (e.delta < 0 && e.action !== "bonus") {
         const ratio = previous.xp ? Math.min(1, -e.delta / previous.xp) : 0;
         removed.set(key, {
           ...previous,
@@ -128,7 +146,7 @@ export function reconcileAvatars(
         next && (real || reconstructed)
           ? Math.min(remaining, Math.max(0, thresholds[next - 1] - score))
           : remaining;
-      if (!e.geo) {
+      {
         const p = pieces.get(key) ?? { c: e.c, xp: 0, recent: 0, base };
         const credit =
           e.action === "bonus"
@@ -136,9 +154,11 @@ export function reconcileAvatars(
             : carried
               ? carried.xp
               : real || reconstructed
-                ? v
-                  ? realizationInfluence(v)
-                  : e.delta
+                ? e.geo
+                  ? e.delta
+                  : v
+                    ? realizationInfluence(v)
+                    : e.delta
                 : 0;
         pieces.set(key, {
           ...p,

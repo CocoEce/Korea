@@ -1,0 +1,134 @@
+.evolution-reveal {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(112px, 40%) 1fr;
+  background: #eaf0e5;
+  border: 1px solid #d5e0d0;
+  border-radius: 22px;
+  overflow: hidden;
+  margin: 8px 0 16px;
+  isolation: isolate;
+  animation: evolution-open 0.6s ease both;
+}
+.evolution-reveal .evolution-stage {
+  height: 210px;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  width: 100%;
+  aspect-ratio: auto;
+}
+.evolution-stage img {
+  position: relative;
+  z-index: 1;
+  height: 185px;
+  width: 100%;
+  object-fit: contain;
+  margin-top: 20px;
+  animation: evolution-avatar 1.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.evolution-caption {
+  align-self: center;
+  padding: 28px 14px 18px;
+}
+.evolution-caption > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.evolution-caption svg {
+  width: 15px;
+  height: 15px;
+}
+.evolution-caption h2 {
+  font-size: 21px;
+  line-height: 1.1;
+  margin: 10px 0;
+  animation: evolution-name 1.6s ease both;
+}
+.evolution-caption p {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+}
+.evolution-reveal > button {
+  position: absolute;
+  z-index: 2;
+  right: 2px;
+  top: 2px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.evolution-reveal > button svg {
+  width: 16px;
+  height: 16px;
+}
+.profile-scene > .korean-scene {
+  animation: scenery-arrive 1.2s ease both;
+}
+.evolution-reveal[data-visible="false"],
+.evolution-reveal[data-visible="false"] * {
+  animation-play-state: paused;
+}
+@keyframes evolution-open {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes evolution-avatar {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+    filter: brightness(2);
+  }
+  30% {
+    opacity: 0;
+  }
+  75% {
+    filter: brightness(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: none;
+  }
+}
+@keyframes evolution-name {
+  0%,
+  35% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes scenery-arrive {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .evolution-reveal,
+  .evolution-stage img,
+  .evolution-caption h2,
+  .profile-scene > .korean-scene {
+    animation: none;
+  }
+}

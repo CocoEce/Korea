@@ -30,7 +30,13 @@ self.onfetch = (e) => {
     return;
   const key =
     e.request.mode === "navigate"
-      ? new URL("index.html", self.registration.scope).href
+      ? new URL(
+          new URL(e.request.url).pathname ===
+            new URL("progression.html", self.registration.scope).pathname
+            ? "progression.html"
+            : "index.html",
+          self.registration.scope,
+        ).href
       : e.request;
   e.respondWith(
     (async () => {

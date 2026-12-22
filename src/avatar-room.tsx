@@ -58,7 +58,7 @@ export function AvatarRoom({
       data-prestige={prestige}
       data-animating={running}
     >
-      <KoreanScene kind={kind} prestige={prestige} />
+      <KoreanScene key={kind + prestige} kind={kind} prestige={prestige} />
       <div className="scene-caption">
         <span>
           {period === "day" ? <Sun /> : <Moon />} Séoul ·{" "}

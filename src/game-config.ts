@@ -13,6 +13,8 @@ export const GAME = {
     weights: [1, 1, 1, 1, 1],
     method: "units" as "units" | "raw" | "sqrt",
     geography: 0,
+    geographyCap: 0.1,
+    geographyUnitXP: 10,
   },
   trophies: { first: 1, category: 3, categories: 5, photos: 5, level: 30 },
   map: {

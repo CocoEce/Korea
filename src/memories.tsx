@@ -49,7 +49,7 @@ export function Memories({
   open: (q: Q) => void;
   edit: (q: Q, v: V) => void;
   repeat: (q: Q) => void;
-  commit: (d: Data) => Promise<void>;
+  commit: (change: (current: Data) => Data) => Promise<void>;
 }) {
   const [view, View] = useState("Journal"),
     [filters, F] = useState(initialMemoryFilters),
@@ -105,12 +105,12 @@ export function Memories({
     T({ id: v.id, mode });
   };
   const heart = (q: Q) =>
-    commit({
-      ...d,
-      hearts: d.hearts.includes(q.id)
-        ? d.hearts.filter((id) => id !== q.id)
-        : [...d.hearts, q.id],
-    });
+    commit((current) => ({
+      ...current,
+      hearts: current.hearts.includes(q.id)
+        ? current.hearts.filter((id) => id !== q.id)
+        : [...current.hearts, q.id],
+    }));
   useLayoutEffect(() => {
     if (target && !chosen) {
       T(null);
@@ -372,7 +372,9 @@ export function Memories({
         <TierLists
           d={d}
           cat={filters.category}
-          commit={commit}
+          commit={(next) =>
+            commit((current) => ({ ...current, tiers: next.tiers }))
+          }
           Photo={Photo}
           visibleIds={new Set(visits.map((v) => v.q))}
           filtered={!!filtered}
@@ -503,10 +505,10 @@ export function Memories({
                 <button
                   className="danger-button"
                   onClick={() =>
-                    commit({
-                      ...d,
-                      visits: d.visits.filter((v) => v.id !== chosen.id),
-                    })
+                    commit((current) => ({
+                      ...current,
+                      visits: current.visits.filter((v) => v.id !== chosen.id),
+                    }))
                   }
                 >
                   Mettre à la corbeille
