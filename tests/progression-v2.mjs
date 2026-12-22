@@ -175,9 +175,12 @@ test("Sélection obtenue compatible, rechargement, perte de compatibilité et no
     { ...d, places: d.places.map((p) => ({ ...p, deletedAt: 300 })) },
     300,
   );
-  assert.equal(low.selectedAvatarId, "tourisgnouf");
+  assert.equal(low.selectedAvatarId, "level-06-gastronomie");
   assert.deepEqual(low.avatarChoices, choices);
-  assert.throws(() => selectAcquiredAvatar(low, "level-06-gastronomie"));
+  assert.equal(
+    selectAcquiredAvatar(low, "level-06-gastronomie").selectedAvatarId,
+    "level-06-gastronomie",
+  );
   const grown = recordTransition(
     d,
     {

@@ -1,5 +1,9 @@
 # Lot 5B — Progression définitive, livraison locale
 
+> Ajustement demandé ensuite : les anciennes envies deviennent des favoris placés en tête de la catégorie, sans onglet séparé. Toutes les évolutions déjà obtenues sont désormais sélectionnables même sous leur ancien niveau requis ; leur choix et leur décor persistent. Cela remplace la restriction de compatibilité décrite dans le rapport initial ci-dessous. Les avatars futurs restent cachés et les XP ne changent pas.
+
+Validation de cet ajustement : 71 tests de logique réussis, TypeScript et build réussis. Sur 102 parcours Chromium/WebKit, 101 réussis au premier passage ; le scénario WebKit d’échec de sauvegarde a échoué sur son affichage temporaire, puis réussi lors de sa réexécution isolée sans modification du code. Les parcours favoris, anciens avatars, rechargement et ZIP sont réussis. Aucun push ni déploiement.
+
 Branche `codex/progression-lot5b`, à partir du Lot 5A `e0441da`. Aucun push, déploiement ou appel Google dans ce lot. La version GitHub Pages reste celle des lots 1 à 4. Le carnet, les photos, les quêtes et les décors existants restent sur l’appareil.
 
 ## Règles actives

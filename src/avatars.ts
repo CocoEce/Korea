@@ -7,7 +7,6 @@ import {
 import { GAME } from "./game-config.ts";
 import type { Data } from "./model.ts";
 import { realizationInfluence } from "./influence.ts";
-import { total } from "./xp.ts";
 
 const normalized = (a: number[]) => {
   const sum = a.reduce((s, n) => s + n, 0);
@@ -254,16 +253,11 @@ export function reconcileAvatars(
   };
 }
 export function selectAcquiredAvatar(d: Data, id: string): Data {
-  const currentLevel = Math.max(
-    1,
-    GAME.thresholds.filter((n) => n <= total(d)).length,
-  );
   const avatar = AVATARS.find((a) => a.id === id);
   if (
     !avatar ||
-    avatar.levelMin > currentLevel ||
     (id !== AVATARS[0].id && !d.avatarChoices.some((c) => c.avatarId === id))
   )
-    throw Error("Cet avatar n’est pas disponible à ton niveau actuel");
+    throw Error("Cet avatar n’a pas encore été obtenu");
   return { ...d, selectedAvatarId: id };
 }

@@ -122,11 +122,7 @@ export function ImmersiveProfile({
                   <figcaption>
                     {a.name}
                     <small>Niveau {a.levelMin}</small>
-                    {a.levelMin > level ? (
-                      <small>
-                        Temporairement indisponible · niveau {a.levelMin} requis
-                      </small>
-                    ) : selected.id === a.id ? (
+                    {selected.id === a.id ? (
                       <small>Avatar actif</small>
                     ) : (
                       <button

@@ -99,15 +99,17 @@ test("Brouillon avec photos hors ligne, journal, top, répétition et ZIP", asyn
   await expect(p.locator(".memory")).toHaveCount(2);
   await p.screenshot({ path: info.outputPath("journal.png"), fullPage: true });
 });
-test("Envies globales, formulaire obligatoire, classement indépendant", async ({
+test("Favoris en tête, formulaire obligatoire, classement indépendant", async ({
   page: p,
 }) => {
   await ready(p);
   await p.locator(".quest-bookmark").first().click();
   await click(p, "Culture");
   await p.locator(".quest-bookmark").first().click();
-  await click(p, "Mes envies");
-  await expect(p.locator("article")).toHaveCount(2);
+  await expect(p.locator(".quest-bookmark").first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await p.locator("article .tick").first().click();
   await expect(
     p.getByRole("heading", { name: "Mes photos", exact: true }),

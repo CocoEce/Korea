@@ -33,10 +33,7 @@ export function visibleQuests(d: Data, view: QuestView) {
         q.deletedAt === undefined &&
         !d.hidden.includes(q.id) &&
         !questRealized(d, q) &&
-        (view.mode === 1
-          ? d.stars.includes(q.id) &&
-            (view.envyCategory < 0 || q.c === view.envyCategory)
-          : q.c === view.category) &&
+        q.c === view.category &&
         (!view.city || q.city === view.city) &&
         (view.difficulty === "" || q.d === Number(view.difficulty)) &&
         (!view.tag || q.tags?.includes(view.tag)) &&
@@ -52,13 +49,15 @@ export function visibleQuests(d: Data, view: QuestView) {
           ].join(" "),
         ).includes(fold(view.query)),
     )
-    .sort((a, b) =>
-      view.sort === "name"
-        ? a.name.localeCompare(b.name, "fr")
-        : view.sort === "difficulty"
-          ? a.d - b.d || a.name.localeCompare(b.name, "fr")
-          : view.sort === "xp"
-            ? costs[b.d] - costs[a.d] || a.name.localeCompare(b.name, "fr")
-            : (b.addedAt ?? 0) - (a.addedAt ?? 0),
+    .sort(
+      (a, b) =>
+        Number(d.stars.includes(b.id)) - Number(d.stars.includes(a.id)) ||
+        (view.sort === "name"
+          ? a.name.localeCompare(b.name, "fr")
+          : view.sort === "difficulty"
+            ? a.d - b.d || a.name.localeCompare(b.name, "fr")
+            : view.sort === "xp"
+              ? costs[b.d] - costs[a.d] || a.name.localeCompare(b.name, "fr")
+              : (b.addedAt ?? 0) - (a.addedAt ?? 0)),
     );
 }

@@ -32,9 +32,7 @@ export function avatarAt(
   selected?: string,
 ) {
   if (selected === AVATARS[0].id) return AVATARS[0];
-  const manual = choices.find(
-    (c) => c.avatarId === selected && c.level <= level,
-  );
+  const manual = choices.find((c) => c.avatarId === selected);
   if (manual) return AVATARS.find((a) => a.id === manual.avatarId)!;
   const choice = choices
     .filter((c) => c.level <= level)

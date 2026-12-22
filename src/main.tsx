@@ -631,7 +631,7 @@ function App({ start }: { start: Data }) {
   function star(x: Q) {
     return (
       <button
-        aria-label="Mes envies"
+        aria-label="Favori"
         disabled={everDone(x)}
         aria-pressed={d.stars.includes(x.id)}
         onClick={() =>
@@ -865,7 +865,7 @@ function App({ start }: { start: Data }) {
                   <small>
                     {i
                       ? "Une découverte déjà vécue"
-                      : "Une envie ou une recommandation"}
+                      : "Une idée ou une recommandation"}
                   </small>
                 </span>
                 <ChevronRight />

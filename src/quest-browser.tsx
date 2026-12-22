@@ -130,22 +130,6 @@ export function QuestBrowser({
         })}
       </div>
       <div className="quest-toolbar">
-        <div className="quest-modes">
-          {["À découvrir", "Mes envies"].map((name, i) => (
-            <button
-              key={name}
-              className={view.mode === i ? "selected" : ""}
-              onClick={() =>
-                patch({
-                  mode: i as 0 | 1,
-                  ...(i === 1 ? { envyCategory: -1 } : {}),
-                })
-              }
-            >
-              {name}
-            </button>
-          ))}
-        </div>
         <div className="compact-tools">
           <button
             aria-label="Rechercher les quêtes"
@@ -178,9 +162,7 @@ export function QuestBrowser({
           </button>
         </div>
       )}
-      <small className="quest-result-count">
-        {matches.length} {view.mode === 1 ? "envie(s)" : "à découvrir"}
-      </small>
+      <small className="quest-result-count">{matches.length} à découvrir</small>
       {!matches.length && <p>Aucun résultat dans cette sélection.</p>}
       <div className="quest-list">
         {matches.map((q) => {
@@ -218,7 +200,7 @@ export function QuestBrowser({
               </button>
               <button
                 className="quest-bookmark"
-                aria-label={`Envie : ${q.name}`}
+                aria-label={`Favori : ${q.name}`}
                 aria-pressed={d.stars.includes(q.id)}
                 onClick={() => bookmark(q)}
               >
@@ -332,9 +314,9 @@ export function QuestBrowser({
               </label>
               {view.mode === 1 && (
                 <label>
-                  Catégorie des envies
+                  Catégorie
                   <select
-                    aria-label="Catégorie des envies"
+                    aria-label="Catégorie"
                     value={view.envyCategory}
                     onChange={(e) => patch({ envyCategory: +e.target.value })}
                   >

@@ -44,21 +44,13 @@ test("Avatar obtenu : palier 6, rétrogradation, restauration et choix conservé
   await nav(p, "Souvenirs");
   await memoryAction(p, "Supprimer");
   await nav(p, "Profil");
-  await expect(p.locator(".avatar-name")).toHaveText("Tourisgnouf");
+  await expect(p.locator(".avatar-name")).toHaveText("Bibimgnouf");
   await p.locator(".gear").click();
   await p.getByText("Corbeille · 1 souvenirs", { exact: true }).click();
   await p
     .getByRole("button", { name: "Restaurer le souvenir", exact: true })
     .click();
   await nav(p, "Profil");
-  await expect(p.locator(".avatar-name")).toHaveText("Tourisgnouf");
-  await p.getByRole("button", { name: /Évolutions/ }).click();
-  await p
-    .locator("figure")
-    .filter({ hasText: "Bibimgnouf" })
-    .getByRole("button", { name: "Utiliser cet avatar", exact: true })
-    .click();
-  await p.getByLabel("Fermer le panneau", { exact: true }).click();
   await expect(p.locator(".avatar-name")).toHaveText("Bibimgnouf");
   expect(
     await p.evaluate(async () => {

@@ -51,12 +51,12 @@ test("Évolution acquise : révélation, rétrogradation, restauration et rechar
   await button(p, "Fermer la révélation").click();
   await memoryAction(p, "Supprimer");
   await nav(p, "Profil");
-  await expect(p.locator(".avatar-name")).toHaveText("Tourisgnouf");
+  await expect(p.locator(".avatar-name")).toHaveText("Bibimgnouf");
   await nav(p, "Réglages");
   await p.getByText("Corbeille · 1 souvenirs", { exact: true }).click();
   await button(p, "Restaurer le souvenir").click();
   await nav(p, "Profil");
-  await expect(p.locator(".avatar-name")).toHaveText("Tourisgnouf");
+  await expect(p.locator(".avatar-name")).toHaveText("Bibimgnouf");
   await expect(p.locator(".evolution-reveal")).toHaveCount(0);
   expect((await state(p)).avatarChoices).toEqual(choices);
   await p.reload();

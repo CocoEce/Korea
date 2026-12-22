@@ -107,7 +107,7 @@ test("Migration IndexedDB réelle : point brut supplémentaire, photos, bilan et
     acknowledged: false,
   });
   expect(d.avatarChoices).toEqual(legacyGame().avatarChoices);
-  expect(d.selectedAvatarId).toBe("tourisgnouf");
+  expect(d.selectedAvatarId).toBe("level-11-gastronomie");
   expect(
     await p.evaluate(async () => {
       const { db, images } = await import("/src/store.ts");
@@ -235,13 +235,20 @@ test("Ancien ZIP : migration à l’import, image et original récupérables san
   await expect(p.locator(".evolution-reveal")).toHaveCount(0);
   await p.getByRole("button", { name: /Évolutions/ }).click();
   await expect(p.locator(".avatar-history figure")).toHaveCount(3);
-  await expect(p.locator(".avatar-history")).toContainText("niveau 6 requis");
-  await expect(p.locator(".avatar-history")).toContainText("niveau 11 requis");
+
   await expect(
     p
       .locator(".avatar-history")
       .getByRole("button", { name: "Utiliser cet avatar", exact: true }),
-  ).toHaveCount(0);
+  ).toHaveCount(2);
+  await p
+    .locator(".avatar-history figure")
+    .filter({ hasText: "Bibimgnouf" })
+    .getByRole("button", { name: "Utiliser cet avatar", exact: true })
+    .click();
+  await p.getByLabel("Fermer le panneau", { exact: true }).click();
+  await p.reload();
+  await expect(p.locator(".avatar-name")).toHaveText("Bibimgnouf");
 });
 
 test("Album : choix manuel compatible, scène et sélection conservées après ZIP et rechargement", async ({
