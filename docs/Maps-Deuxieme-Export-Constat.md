@@ -1,5 +1,7 @@
 # Constat du deuxième export Google Maps
 
+> Mise à jour du 22 décembre 2026 à 21:52 UTC : le deuxième export réel a depuis réussi. Voir [le résultat et ses limites](Maps-Deuxieme-Export-Resultat.md). Le constat ci-dessous est conservé comme état historique avant cette exécution.
+
 Lecture locale non destructive du dossier privé du POC lors de la préparation du Lot 5A, le 22 décembre 2026. Aucune nouvelle demande d’export, aucun appel Places et aucune écriture dans Gnouf.
 
 ## Éléments réellement présents
