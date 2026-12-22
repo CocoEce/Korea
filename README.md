@@ -5,11 +5,11 @@ La version locale consolidée intègre les 21 avatars finaux, la Carte, les tags
 
 Le [Lot 1 de refonte du profil](docs/Profil-Lot1.md) est une prévisualisation autorisée sur GitHub Pages pour les essais sur iPhone : scène immersive, albums en panneaux et navigation compacte. Le module d’icônes iPhone a été retiré ; l’icône d’installation de la PWA est conservée.
 
-Le [Lot 2 Quêtes et expériences](docs/Quetes-Experiences-Lot2.md) est une prévisualisation **locale non publiée** : listes compactes, tris, brouillons, photos et aperçu du delta XP. La validation du propriétaire est attendue avant publication.
+Le [Lot 2 Quêtes et expériences](docs/Quetes-Experiences-Lot2.md) fait partie de la livraison autorisée pour les essais sur iPhone : listes compactes, tris, brouillons, photos et aperçu du delta XP.
 
-Le [Lot 3 Souvenirs](docs/Souvenirs-Lot3.md) poursuit cette prévisualisation locale : journal mensuel, modes photo et compact, filtres communs, Top, tier lists tactiles et comparateur. Aucun de ces deux lots n’est publié.
+Le [Lot 3 Souvenirs](docs/Souvenirs-Lot3.md) poursuit cette livraison : journal mensuel, modes photo et compact, filtres communs, Top, tier lists tactiles et comparateur.
 
-Le [Lot 4 Progression](docs/Progression-Lot4.md) ajoute un atelier indépendant sur `progression.html`, huit profils fictifs et trois courbes proposées, ainsi que la révélation des avatars nouvellement acquis. **Les seuils du vrai carnet restent à 528 XP au niveau 30** jusqu’à validation de la proposition. Aucun de ces lots n’est publié automatiquement.
+Le [Lot 4 Progression](docs/Progression-Lot4.md) ajoute un atelier indépendant sur `progression.html`, huit profils fictifs et trois courbes proposées, ainsi que la révélation des avatars nouvellement acquis. **Les seuils du vrai carnet restent à 528 XP au niveau 30** jusqu’à validation de la proposition. La [publication manuelle des lots 2 à 4](docs/Publication.md) a été autorisée pour les essais sur iPhone.
 
 ## Lancer la version incluse
 

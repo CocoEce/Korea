@@ -1,6 +1,6 @@
 # Lot 4 — Progression, proposition locale
 
-Branche `codex/progression-lot4`, issue du Lot 3 `833912a`. Travail autorisé en local. Aucun push, publication, service distant ou appel Google. Le POC Maps et son deuxième export programmé restent indépendants et exclus de ce lot.
+Branche `codex/progression-lot4`, code `97d61b7`, issue du Lot 3 `833912a`. Après la présentation locale, le propriétaire a autorisé le push et la publication des lots 2 à 4 pour les essais iPhone. Aucun backend ou appel Google ajouté. Le POC Maps et son deuxième export programmé restent indépendants et exclus de ce lot. Voir [Publication](Publication.md).
 
 ## Séparation des décisions
 
@@ -82,4 +82,4 @@ Le service worker distingue maintenant les deux entrées HTML connues ; auparava
 
 Captures WebKit de l’atelier avec données fictives. Le build répartit le code entre l’application (environ 505 ko), le module commun (333 ko) et l’atelier (14 ko), minifiés ; l’avertissement antérieur de taille reste présent. Les essais Chromium/WebKit ne valent pas une recette sur iPhone physique : vérifier sur appareil la révélation, sa reprise au premier plan, le défilement, le curseur et les tableaux.
 
-Validation du propriétaire requise avant activation des seuils, modification du départage sans influence, publication ou Lot 5. La proposition à 8 000 XP n’est pas appliquée au carnet réel.
+Validation du propriétaire requise avant activation des seuils, modification du départage sans influence ou Lot 5. La publication du frontend de test est autorisée ; la proposition à 8 000 XP n’est pas appliquée au carnet réel.
