@@ -1,6 +1,6 @@
 const prefix = "gnouf-" + self.registration.scope + "-",
-  cache = prefix + "2ea4293b2312c5",
-  files = ["assets/drag-measure-CwX8gXRB.js","assets/index-Bh7EmP03.js","assets/index-Dvc2zgqJ.css","assets/layout-fetched-Cei8uAWM.js","assets/measure-CUODhjI_.js","assets/zip.js-DvHLetqT.js","avatars.json","avatars/level-01/tourisgnouf.webp","avatars/level-06/culture.webp","avatars/level-06/gastronomie.webp","avatars/level-06/snack.webp","avatars/level-06/vie-locale.webp","avatars/level-11/culture.webp","avatars/level-11/gastronomie.webp","avatars/level-11/snack.webp","avatars/level-11/vie-locale.webp","avatars/level-16/culture.webp","avatars/level-16/gastronomie.webp","avatars/level-16/snack.webp","avatars/level-16/vie-locale.webp","avatars/level-21/culture.webp","avatars/level-21/gastronomie.webp","avatars/level-21/snack.webp","avatars/level-21/vie-locale.webp","avatars/level-26/culture.webp","avatars/level-26/gastronomie.webp","avatars/level-26/snack.webp","avatars/level-26/vie-locale.webp","catalogue.json","figurine.webp","icon180.png","icon192.png","icon512.png","index.html","manifest.webmanifest"];
+  cache = prefix + "76e33df6af4ff8",
+  files = ["assets/app-B2yTZMry.js","assets/app-CFySA1r6.css","assets/client-DNOk70Ry.js","assets/drag-measure-j_gkyaWX.js","assets/layout-fetched-xrRfyca0.js","assets/measure-Ckfbj18F.js","assets/progression-D78Qenlg.css","assets/progression-DBh0u7O-.js","assets/zip.js-D6WX6mEl.js","avatars.json","avatars/level-01/tourisgnouf.webp","avatars/level-06/culture.webp","avatars/level-06/gastronomie.webp","avatars/level-06/snack.webp","avatars/level-06/vie-locale.webp","avatars/level-11/culture.webp","avatars/level-11/gastronomie.webp","avatars/level-11/snack.webp","avatars/level-11/vie-locale.webp","avatars/level-16/culture.webp","avatars/level-16/gastronomie.webp","avatars/level-16/snack.webp","avatars/level-16/vie-locale.webp","avatars/level-21/culture.webp","avatars/level-21/gastronomie.webp","avatars/level-21/snack.webp","avatars/level-21/vie-locale.webp","avatars/level-26/culture.webp","avatars/level-26/gastronomie.webp","avatars/level-26/snack.webp","avatars/level-26/vie-locale.webp","catalogue.json","figurine.webp","icon180.png","icon192.png","icon512.png","index.html","manifest.webmanifest","progression.html"];
 self.oninstall = (e) =>
   e.waitUntil(
     caches.open(cache).then((c) =>
@@ -30,7 +30,13 @@ self.onfetch = (e) => {
     return;
   const key =
     e.request.mode === "navigate"
-      ? new URL("index.html", self.registration.scope).href
+      ? new URL(
+          new URL(e.request.url).pathname ===
+            new URL("progression.html", self.registration.scope).pathname
+            ? "progression.html"
+            : "index.html",
+          self.registration.scope,
+        ).href
       : e.request;
   e.respondWith(
     (async () => {
