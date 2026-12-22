@@ -2,6 +2,9 @@ import { useState, useEffect, useRef, type ComponentType } from "react";
 import { TierImageExport } from "./tier-image";
 import { categoryTiers, isDefaultTier } from "./category-tiers";
 import { cats, type Data } from "./model";
+import { BottomSheet } from "./bottom-sheet";
+import { LocalImage } from "./local-image";
+import { mergeTierProjection } from "./memory-view";
 import {
   Soup,
   Landmark,
@@ -22,11 +25,15 @@ export function TierLists({
   cat,
   commit,
   Photo,
+  visibleIds,
+  filtered = false,
 }: {
   d: Data;
   cat: number;
   commit: (d: Data) => void;
   Photo: ComponentType<{ id: string; onOpen?: () => void }>;
+  visibleIds?: ReadonlySet<string>;
+  filtered?: boolean;
 }) {
   const [active, A] = useState(""),
     [creating, Creating] = useState(false),
@@ -46,6 +53,7 @@ export function TierLists({
     E(false);
   }, [cat]);
   const heading = useRef<HTMLDivElement>(null);
+  const itemButtons = useRef(new Map<string, HTMLButtonElement>());
   const defaults = categoryTiers(d);
   const personal = d.tiers.filter((t) => !isDefaultTier(t.id));
   const lists = [...defaults, ...personal].filter(
@@ -58,17 +66,20 @@ export function TierLists({
       heading.current?.scrollIntoView({ block: "start" }),
     );
   const realized = (id: string) => d.visits.some((v) => v.q === id);
+  const eligible = new Set(
+    d.visits.filter((v) => !visibleIds || visibleIds.has(v.q)).map((v) => v.q),
+  );
   const tier = storedTier
-    ? { ...storedTier, items: storedTier.items.filter((x) => realized(x.q)) }
+    ? {
+        ...storedTier,
+        items: storedTier.items.filter((x) => eligible.has(x.q)),
+      }
     : undefined;
-  const completed = d.quests.filter((q) => d.visits.some((v) => v.q === q.id));
+  const completed = d.quests.filter((q) => eligible.has(q.id));
   function save(t: Tier) {
     t = {
       ...t,
-      items: [
-        ...t.items,
-        ...(storedTier?.items.filter((x) => !realized(x.q)) ?? []),
-      ],
+      items: mergeTierProjection(storedTier?.items ?? [], t.items, eligible),
     };
     commit({
       ...d,
@@ -142,6 +153,12 @@ export function TierLists({
               </small>
             </div>
           </div>
+          {filtered && (
+            <p className="tier-filter-note">
+              Vue filtrée · les rangs masqués restent conservés. L’image
+              exportée reprend les découvertes affichées.
+            </p>
+          )}
           {!automatic && (
             <>
               <button
@@ -265,42 +282,67 @@ export function TierLists({
                       const Icon = [Soup, Landmark, Mountain, Store, Ticket][
                         q.c
                       ];
-                      const pic = d.visits.find(
-                        (v) => v.q === q.id && v.photos.length,
-                      )?.photos[0];
+                      const pic =
+                        q.cover ??
+                        d.visits.find((v) => v.q === q.id && v.photos.length)
+                          ?.photos[0];
                       return (
                         <div
                           className={
                             "rank-item" + (selected === q.id ? " selected" : "")
                           }
                           key={q.id}
-                          draggable
-                          onDragStart={(e) => {
-                            e.dataTransfer.setData("text/plain", q.id);
-                            S(q.id);
-                          }}
                         >
                           {pic ? (
-                            <Photo id={pic} onOpen={() => S(q.id)} />
+                            <button
+                              className="tier-photo"
+                              aria-label={"Classer " + q.name}
+                              onClick={(e) => {
+                                e.currentTarget.focus();
+                                S(q.id);
+                              }}
+                            >
+                              <LocalImage id={pic} />
+                            </button>
                           ) : (
                             <button
                               className={"tier-art c" + q.c}
                               aria-label={"Classer " + q.name}
-                              onClick={() => S(q.id)}
+                              onClick={(e) => {
+                                e.currentTarget.focus();
+                                S(q.id);
+                              }}
                             >
                               <Icon />
                             </button>
                           )}
-                          <button className="rank-name" onClick={() => S(q.id)}>
+                          <button
+                            className="rank-name"
+                            ref={(el) => {
+                              if (el) itemButtons.current.set(q.id, el);
+                              else itemButtons.current.delete(q.id);
+                            }}
+                            onClick={(e) => {
+                              e.currentTarget.focus();
+                              S(q.id);
+                            }}
+                          >
                             {q.name}
                           </button>
                           <button
                             className="drag-handle"
                             aria-label={"Déplacer " + q.name}
+                            draggable
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData("text/plain", q.id);
+                            }}
+                            onClick={(e) => {
+                              e.currentTarget.focus();
+                              S(q.id);
+                            }}
                             onPointerDown={(e) => {
                               e.preventDefault();
                               e.currentTarget.setPointerCapture(e.pointerId);
-                              S(q.id);
                             }}
                             onPointerMove={(e) => {
                               if (
@@ -323,6 +365,8 @@ export function TierLists({
                               if (target?.dataset.tier === tier.id)
                                 rank(q.id, target.dataset.rank as Rank);
                               H("");
+                              e.currentTarget.focus();
+                              S(q.id);
                             }}
                             onPointerCancel={() => H("")}
                           >
@@ -343,20 +387,13 @@ export function TierLists({
             ))}
           </div>
           {chosen && quest && (
-            <div
-              className="rank-controls"
-              role="region"
-              aria-label={"Classer " + quest.name}
+            <BottomSheet
+              title={quest.name}
+              className="tier-rank-sheet"
+              closeLabel="Fermer le choix du rang"
+              onClose={() => S("")}
+              returnFocus={() => itemButtons.current.get(quest.id)}
             >
-              <div className="title">
-                <b>{quest.name}</b>
-                <button
-                  aria-label="Fermer le choix du rang"
-                  onClick={() => S("")}
-                >
-                  <X />
-                </button>
-              </div>
               <div className="rank-choices">
                 {ranks.map((r) => (
                   <button
@@ -394,7 +431,7 @@ export function TierLists({
                   </button>
                 )}
               </div>
-            </div>
+            </BottomSheet>
           )}
         </>
       )}

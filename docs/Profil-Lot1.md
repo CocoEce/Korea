@@ -1,6 +1,6 @@
 # Lot 1 — Profil immersif, prévisualisation locale
 
-Travail sur `codex/profil-immersif-lot1`, code `01aac87`. **Publication GitHub Pages autorisée par le propriétaire le 22 décembre 2026 pour les essais sur iPhone.** Le [Lot 2](Quetes-Experiences-Lot2.md) a ensuite été autorisé en local, sans nouvelle publication. Les lots 3 à 6 ne sont pas commencés. Voir [Publication](Publication.md).
+Travail sur `codex/profil-immersif-lot1`, code `01aac87`. **Publication GitHub Pages autorisée par le propriétaire le 22 décembre 2026 pour les essais sur iPhone.** Les [Lot 2](Quetes-Experiences-Lot2.md) et [Lot 3](Souvenirs-Lot3.md) ont ensuite été autorisés en local, sans nouvelle publication. Les lots 4 à 6 ne sont pas commencés. Voir [Publication](Publication.md).
 
 ## Organisation visuelle
 
@@ -50,4 +50,4 @@ L’avertissement antérieur de taille du bundle Vite subsiste (environ 819 ko m
 
 Ouvrir [la version locale](http://127.0.0.1:4173/), à la même adresse que précédemment. Si une ancienne version est en cache, enregistrer la saisie et utiliser **Mettre à jour** quand le bouton apparaît. Ne pas supprimer les données du site. La version de développement est aussi accessible sur le port 4175, mais son stockage est distinct.
 
-Tester le personnage, les trois panneaux et les cinq onglets. La validation visuelle du propriétaire est requise avant de passer au Lot 2.
+Tester le personnage, les trois panneaux et les cinq onglets. Les lots suivants ont depuis été autorisés en local ; leurs rapports décrivent les changements disponibles pour validation.

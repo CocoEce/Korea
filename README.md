@@ -7,6 +7,8 @@ Le [Lot 1 de refonte du profil](docs/Profil-Lot1.md) est une prévisualisation a
 
 Le [Lot 2 Quêtes et expériences](docs/Quetes-Experiences-Lot2.md) est une prévisualisation **locale non publiée** : listes compactes, tris, brouillons, photos et aperçu du delta XP. La validation du propriétaire est attendue avant publication.
 
+Le [Lot 3 Souvenirs](docs/Souvenirs-Lot3.md) poursuit cette prévisualisation locale : journal mensuel, modes photo et compact, filtres communs, Top, tier lists tactiles et comparateur. Aucun de ces deux lots n’est publié ; le Lot 3 est présenté pour validation avant le Lot 4.
+
 ## Lancer la version incluse
 
 Décompresser complètement le dossier. Avec Node.js 24, ouvrir un terminal dans gnouf et exécuter `node local.mjs`, ou utiliser Demarrer-Windows.cmd sur Windows. Ouvrir http://127.0.0.1:4173/ sur ce même ordinateur. Ctrl+C arrête le serveur. Aucun paquet à télécharger pour ce mode. Garder la même adresse et le même navigateur pour retrouver les données. Ne pas réutiliser cette adresse pour un autre projet sans sauvegarde.

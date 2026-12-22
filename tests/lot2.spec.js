@@ -1,3 +1,4 @@
+import { memoryAction } from "./memory-actions.js";
 import { test, expect } from "@playwright/test";
 import { setRating } from "./form-helpers.js";
 import fs from "node:fs";
@@ -63,10 +64,7 @@ test("Aperçu d’enrichissement réel, note zéro, absence de double gain et r�
   await create(p, "Expérience fictive XP");
   await p.getByLabel("Difficulté", { exact: true }).selectOption("2");
   await finish(p);
-  await p
-    .locator(".memory")
-    .getByRole("button", { name: "Modifier", exact: true })
-    .click();
+  await memoryAction(p, "Modifier");
   await p
     .getByLabel("Choisir des photos", { exact: true })
     .setInputFiles("public/icon180.png");
@@ -86,10 +84,7 @@ test("Aperçu d’enrichissement réel, note zéro, absence de double gain et r�
   await finish(p);
   let d = await state(p);
   expect(d.visits).toHaveLength(1);
-  await p
-    .locator(".memory")
-    .getByRole("button", { name: "Modifier", exact: true })
-    .click();
+  await memoryAction(p, "Modifier");
   await expect(p.locator(".experience-xp strong")).toHaveText("0 XP");
   await finish(p);
   await p

@@ -1,3 +1,4 @@
+import { memoryAction } from "./memory-actions.js";
 import { setRating } from "./form-helpers.js";
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
@@ -9,6 +10,8 @@ test.use({
     : {},
 });
 const click = async (p, t) => {
+  if (["Précédente", "Suivante"].includes(t))
+    return p.getByRole("button", { name: t, exact: true }).click();
   if (t === "Ajouter")
     return p.getByRole("button", { name: t, exact: true }).click();
   if (t.startsWith("Brouillon ·"))
@@ -68,7 +71,7 @@ test("Brouillon avec photos hors ligne, journal, top, répétition et ZIP", asyn
   await click(p, "Top");
   await expect(p.getByRole("button", { name: /15\/20/ })).toBeVisible();
   await click(p, "Journal");
-  await click(p, "Voir la quête");
+  await memoryAction(p, "Voir la quête");
   await click(p, "Ajouter un souvenir");
   await setRating(p, 19);
   await save(p);
@@ -81,7 +84,7 @@ test("Brouillon avec photos hors ligne, journal, top, répétition et ZIP", asyn
     .getByText(/Ouvrir ·/)
     .first()
     .click();
-  await expect(p.locator(".lightbox img")).toBeVisible();
+  await expect(p.locator(".memory-lightbox img")).toBeVisible();
   await click(p, "Suivante");
   await click(p, "Voir l’expérience");
   await expect(p.getByLabel("Note sur")).toHaveValue("15");
@@ -273,7 +276,7 @@ test("Migration IndexedDB v1 avec photo, puis enrichissement sans doublon", asyn
   await click(p, "Souvenirs");
   await expect(p.locator(".memory")).toHaveCount(1);
   await expect(p.locator(".memory img")).toBeVisible();
-  await click(p, "Modifier");
+  await memoryAction(p, "Modifier");
   await setRating(p, 0);
   await save(p);
   await click(p, "Profil");
@@ -360,6 +363,7 @@ test("Tier lists : classement tactile, ordre dans un rang, renommage et suppress
     await p
       .getByRole("button", { name: "Placer en " + rank, exact: true })
       .click();
+    if (i !== 2) await p.getByLabel("Fermer le choix du rang").click();
   }
   await click(p, "Avant");
   await expect(p.locator('[data-rank="A"] .rank-name')).toHaveText([

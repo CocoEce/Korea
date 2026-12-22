@@ -1,31 +1,40 @@
-import { useState, useEffect, type ComponentType } from "react";
-import { cats, top, visitXP, type Data, type Q, type V } from "./model";
-import { fold, allTags } from "./search";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useLayoutEffect,
+  type ComponentType,
+} from "react";
+import { cats, visitXP, type Data, type Q, type V } from "./model";
+import { allTags } from "./search";
 import { LocalImage } from "./local-image";
 import { image } from "./store";
 import { Comparator } from "./comparator";
 import { TierLists } from "./tiers";
+import { BottomSheet } from "./bottom-sheet";
+import { MemoryJournal } from "./memory-journal";
 import {
-  Soup,
-  Landmark,
-  Mountain,
-  Store,
-  Ticket,
-  Search,
+  filterMemories,
+  initialMemoryFilters,
+  rankedMemories,
+  sortMemories,
+  type MemorySort,
+} from "./memory-view";
+import { useMemoryLayout } from "./memory-preferences";
+import {
   SlidersHorizontal,
   Columns2,
   Heart,
   X,
+  Rows3,
+  LayoutGrid,
+  Pencil,
+  ListChecks,
+  Trash2,
   Plus,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
-function Illustration({ c }: { c: number }) {
-  const Icon = [Soup, Landmark, Mountain, Store, Ticket][c];
-  return (
-    <span className={"thumb c" + c}>
-      <Icon />
-    </span>
-  );
-}
 
 export function Memories({
   d,
@@ -40,378 +49,560 @@ export function Memories({
   open: (q: Q) => void;
   edit: (q: Q, v: V) => void;
   repeat: (q: Q) => void;
-  commit: (d: Data) => void;
+  commit: (d: Data) => Promise<void>;
 }) {
-  const [view, setView] = useState("Journal"),
-    [cat, C] = useState(-1),
-    [query, S] = useState(""),
-    [city, Y] = useState(""),
-    [date, D] = useState(""),
-    [photo, P] = useState(-1),
-    [source, U] = useState("");
-
-  const [tag, Tag] = useState("");
-  const [heartsOnly, HeartsOnly] = useState(false);
-  const [tool, Tool] = useState<"search" | "filters" | null>(null);
-  const searchable = view === "Journal" || view === "Galerie";
+  const [view, View] = useState("Journal"),
+    [filters, F] = useState(initialMemoryFilters),
+    [sort, Sort] = useState<MemorySort>("date"),
+    [layout, Layout] = useMemoryLayout();
+  const [expanded, E] = useState<Record<string, boolean>>({});
+  const positions = useRef<Record<string, number>>({});
+  const switchView = (next: string) => {
+    positions.current[view] = scrollY;
+    View(next);
+  };
+  useLayoutEffect(() => {
+    window.scrollTo(0, positions.current[view] ?? 0);
+  }, [view]);
+  const [tools, Tools] = useState(false),
+    [target, T] = useState<{ id: string; mode: "menu" | "detail" } | null>(
+      null,
+    ),
+    [deleting, Delete] = useState(false),
+    [photoId, P] = useState("");
+  const [source, U] = useState(""),
+    [photoError, PE] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null),
+    cancel = useRef<HTMLButtonElement>(null),
+    editButton = useRef<HTMLButtonElement>(null);
+  const visits = filterMemories(d, filters),
+    sorted = sortMemories(d, visits, sort),
+    ranked = rankedMemories(d, visits);
+  const photos = sorted.flatMap((v) => v.photos.map((id) => ({ id, v }))),
+    photoIndex = photos.findIndex((p) => p.id === photoId),
+    photo = photos[photoIndex];
+  const chosen = target ? d.visits.find((v) => v.id === target.id) : undefined,
+    quest = chosen ? d.quests.find((q) => q.id === chosen.q) : undefined;
+  const patch = (next: Partial<typeof filters>) => F({ ...filters, ...next });
   const filtered =
-    heartsOnly || !!tag || cat >= 0 || (searchable && !!(city || date));
-  const visits = d.visits
-    .filter((v) => {
-      const q = d.quests.find((q) => q.id === v.q)!;
-      return (
-        (cat < 0 || q.c === cat) &&
-        (!heartsOnly || d.hearts.includes(q.id)) &&
-        (!date || v.day === date) &&
-        (!city || fold(v.loc).includes(fold(city))) &&
-        (!tag || [...(v.tags ?? []), ...(q.tags ?? [])].includes(tag)) &&
-        fold(
-          [
-            q.name,
-            v.note,
-            v.loc,
-            v.friend,
-            ...(v.tags ?? []),
-            ...(q.tags ?? []),
-          ].join(" "),
-        ).includes(fold(query))
-      );
-    })
-    .sort((a, b) => b.day.localeCompare(a.day) || b.time - a.time);
-  const photos = visits.flatMap((v) => v.photos.map((id) => ({ id, v })));
-  const ranked = top(d, cat).filter(
-    (x) =>
-      (!heartsOnly || d.hearts.includes(x.q.id)) &&
-      (!tag ||
-        [
-          ...(x.q.tags ?? []),
-          ...x.visits.flatMap((v) => v.tags ?? []),
-        ].includes(tag)),
-  );
+    filters.category >= 0 ||
+    filters.query ||
+    filters.city ||
+    filters.date ||
+    filters.tag ||
+    filters.hearts;
+  const close = () => {
+    T(null);
+    Delete(false);
+  };
+  const choose = (
+    v: V,
+    mode: "menu" | "detail",
+    button?: HTMLButtonElement,
+  ) => {
+    button?.focus();
+    Delete(false);
+    T({ id: v.id, mode });
+  };
+  const heart = (q: Q) =>
+    commit({
+      ...d,
+      hearts: d.hearts.includes(q.id)
+        ? d.hearts.filter((id) => id !== q.id)
+        : [...d.hearts, q.id],
+    });
+  useLayoutEffect(() => {
+    if (target && !chosen) {
+      T(null);
+      Delete(false);
+      heading.current?.focus({ preventScroll: true });
+    }
+  }, [target, chosen]);
+  useLayoutEffect(() => {
+    if (target) (deleting ? cancel : editButton).current?.focus();
+  }, [deleting]);
+  useEffect(() => {
+    if (photoId && !photo) P("");
+  }, [photoId, photo?.id]);
   useEffect(() => {
     let active = true,
       url = "";
-    if (photo >= 0 && photos[photo])
-      image(photos[photo].id).then((b) => {
-        if (b && active) {
-          url = URL.createObjectURL(b);
+    U("");
+    PE(false);
+    if (photo?.id)
+      image(photo.id)
+        .then((blob) => {
+          if (!active) return;
+          if (!blob) {
+            PE(true);
+            return;
+          }
+          url = URL.createObjectURL(blob);
           U(url);
-        }
-      });
+        })
+        .catch(() => {
+          if (active) PE(true);
+        });
     return () => {
       active = false;
       URL.revokeObjectURL(url);
-      U("");
     };
-  }, [photo, photos[photo]?.id]);
+  }, [photo?.id]);
   return (
-    <>
-      <div className="compact-heading">
-        <h1>Souvenirs</h1>
+    <div className="memories-screen">
+      <header className="compact-heading memories-heading">
+        <h1 ref={heading} tabIndex={-1}>
+          Souvenirs
+        </h1>
         <div className="compact-tools">
           <button
             aria-label="Comparer"
-            title="Comparer deux quêtes"
+            title="Comparer deux découvertes"
             className={view === "Comparer" ? "active-tool" : ""}
-            onClick={() => setView("Comparer")}
+            onClick={() => switchView("Comparer")}
           >
             <Columns2 />
           </button>
-          {searchable && (
-            <button
-              className={query ? "active-tool" : ""}
-              aria-label="Rechercher les souvenirs"
-              aria-expanded={tool === "search"}
-              aria-controls="memory-search"
-              onClick={() => Tool(tool === "search" ? null : "search")}
-            >
-              <Search />
-              {query && <i />}
-            </button>
-          )}
           <button
-            className={filtered ? "active-tool" : ""}
             aria-label="Filtrer les souvenirs"
-            aria-expanded={tool === "filters"}
-            aria-controls="memory-options"
-            onClick={() => Tool(tool === "filters" ? null : "filters")}
+            title="Rechercher et filtrer"
+            className={filtered ? "active-tool" : ""}
+            aria-haspopup="dialog"
+            onClick={(e) => {
+              e.currentTarget.focus();
+              Tools(true);
+            }}
           >
             <SlidersHorizontal />
-            {filtered && <i />}
           </button>
         </div>
-      </div>
-      <div className="filters">
-        {["Journal", "Top", "Tier lists", "Galerie"].map((v) => (
+      </header>
+      <div className="memory-tabs" aria-label="Vues des souvenirs">
+        {["Journal", "Top", "Tier lists", "Galerie"].map((name) => (
           <button
-            key={v}
-            className={view === v ? "on" : ""}
-            onClick={() => setView(v)}
+            key={name}
+            className={view === name ? "on" : ""}
+            onClick={() => switchView(name)}
           >
-            {v}
+            {name}
           </button>
         ))}
       </div>
-      {tool === "search" && searchable && (
-        <div className="compact-panel" id="memory-search">
-          <input
-            autoFocus
-            type="search"
-            aria-label="Rechercher les souvenirs"
-            placeholder="Un souvenir…"
-            value={query}
-            onChange={(e) => S(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" || e.key === "Enter") {
-                Tool(null);
-                e.currentTarget.blur();
-              }
-            }}
-          />
-        </div>
-      )}
-      {tool === "filters" && (
-        <div className="compact-panel" id="memory-options">
-          <label>
-            Catégorie
-            <select value={cat} onChange={(e) => C(+e.target.value)}>
-              <option value={-1}>Toutes les catégories</option>
-              {cats.map((c, i) => (
-                <option key={c} value={i}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </label>
-          {searchable && (
-            <div className="compact-filter-grid">
-              <label>
-                Lieu
-                <input
-                  aria-label="Ville du souvenir"
-                  placeholder="Ville ou lieu"
-                  value={city}
-                  onChange={(e) => Y(e.target.value)}
-                />
-              </label>
-              <label>
-                Date
-                <input
-                  type="date"
-                  aria-label="Date du souvenir"
-                  value={date}
-                  onChange={(e) => D(e.target.value)}
-                />
-              </label>
-            </div>
+      <div className="memory-toolbar">
+        <div className="memory-display-tools">
+          {view === "Journal" && (
+            <>
+              <button
+                aria-label="Affichage compact"
+                aria-pressed={layout === "compact"}
+                onClick={() => Layout("compact")}
+              >
+                <Rows3 />
+              </button>
+              <button
+                aria-label="Affichage photo"
+                aria-pressed={layout === "photo"}
+                onClick={() => Layout("photo")}
+              >
+                <LayoutGrid />
+              </button>
+            </>
           )}
-          <label>
-            Tag des souvenirs
-            <select value={tag} onChange={(e) => Tag(e.target.value)}>
-              <option value="">Tous les tags</option>
-              {allTags(d).map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={heartsOnly}
-              onChange={(e) => HeartsOnly(e.target.checked)}
-            />
-            Mes coups de cœur
-          </label>
-          <button className="soft-button" onClick={() => Tool(null)}>
-            Voir les résultats
+          <button
+            className="memory-heart-filter"
+            aria-label="Coups de cœur de toutes les catégories"
+            title="Coups de cœur de toutes les catégories"
+            aria-pressed={filters.hearts}
+            onClick={() =>
+              patch({
+                hearts: !filters.hearts,
+                ...(!filters.hearts ? { category: -1 } : {}),
+              })
+            }
+          >
+            <Heart />
           </button>
         </div>
-      )}
-      {(filtered || (searchable && query)) && (
+        {(view === "Journal" || view === "Galerie") && (
+          <select
+            aria-label="Trier les souvenirs"
+            value={sort}
+            onChange={(e) => Sort(e.target.value as MemorySort)}
+          >
+            <option value="date">Date · récentes</option>
+            <option value="rating">Note · décroissante</option>
+            <option value="category">Catégorie</option>
+          </select>
+        )}
+        {view === "Top" && (
+          <small>
+            {filtered ? "Moyenne des expériences filtrées" : "Par note moyenne"}
+          </small>
+        )}
+      </div>
+      {filtered && (
         <div className="active-filters">
-          {heartsOnly && (
-            <button onClick={() => HeartsOnly(false)}>
-              Coups de cœur <X />
-            </button>
-          )}
-          {tag && (
-            <button aria-label="Effacer le tag" onClick={() => Tag("")}>
-              #{tag}
+          {filters.hearts && (
+            <button onClick={() => patch({ hearts: false })}>
+              Coups de cœur
               <X />
             </button>
           )}
-          {searchable && query && (
-            <button onClick={() => S("")} aria-label="Effacer la recherche">
-              « {query} » <X />
-            </button>
-          )}
-          {cat >= 0 && (
-            <button onClick={() => C(-1)} aria-label="Toutes les catégories">
-              {cats[cat]} <X />
-            </button>
-          )}
-          {searchable && (city || date) && (
+          {filters.category >= 0 && (
             <button
-              onClick={() => {
-                Y("");
-                D("");
-              }}
-              aria-label="Effacer le lieu et la date"
+              aria-label="Toutes les catégories"
+              onClick={() => patch({ category: -1 })}
             >
-              {[city, date].filter(Boolean).join(" · ")} <X />
+              {cats[filters.category]}
+              <X />
+            </button>
+          )}
+          {filters.tag && (
+            <button
+              aria-label="Effacer le tag"
+              onClick={() => patch({ tag: "" })}
+            >
+              #{filters.tag}
+              <X />
+            </button>
+          )}
+          {filters.query && (
+            <button
+              aria-label="Effacer la recherche"
+              onClick={() => patch({ query: "" })}
+            >
+              « {filters.query} »<X />
+            </button>
+          )}
+          {(filters.city || filters.date) && (
+            <button
+              aria-label="Effacer le lieu et la date"
+              onClick={() => patch({ city: "", date: "" })}
+            >
+              {[filters.city, filters.date].filter(Boolean).join(" · ")}
+              <X />
             </button>
           )}
         </div>
       )}
       {view === "Journal" &&
         (visits.length ? (
-          visits.map((v) => {
-            const q = d.quests.find((q) => q.id === v.q)!;
-            return (
-              <section key={v.id} className="memory">
-                <div className="memory-cover">
-                  {v.photos[0] ? (
-                    <Photo id={v.photos[0]} />
-                  ) : (
-                    <Illustration c={q.c} />
-                  )}
-                </div>
-                <button className="back" onClick={() => edit(q, v)}>
-                  <b>{q.name}</b>
-                </button>
-                <small>
-                  {cats[q.c]} ·{" "}
-                  {new Date(v.day + "T12:00:00").toLocaleDateString("fr", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}{" "}
-                  · visite {v.ordinal ?? 1} · {visitXP(v)} XP
-                </small>
-                <p>
-                  {v.loc} {v.rating !== null && ` · ${v.rating}/20`} ·{" "}
-                  {v.photos.length} photo(s)
-                </p>
-                <p>{v.note}</p>
-                <div className="actions">
-                  <button
-                    aria-label="Coup de cœur"
-                    aria-pressed={d.hearts.includes(q.id)}
-                    onClick={() =>
-                      commit({
-                        ...d,
-                        hearts: d.hearts.includes(q.id)
-                          ? d.hearts.filter((id) => id !== q.id)
-                          : [...d.hearts, q.id],
-                      })
-                    }
-                  >
-                    <Heart />
-                  </button>
-                  <button onClick={() => edit(q, v)}>Modifier</button>
-                  <button
-                    className="repeat-experience"
-                    aria-label={`Revivre ${q.name}`}
-                    onClick={() => repeat(q)}
-                  >
-                    <Plus />
-                    Revivre
-                  </button>
-                  <button onClick={() => open(q)}>Voir la quête</button>
-                  <button
-                    onClick={() =>
-                      confirm("Supprimer ce souvenir et recalculer les XP ?") &&
-                      commit({
-                        ...d,
-                        visits: d.visits.filter((x) => x.id !== v.id),
-                      })
-                    }
-                  >
-                    Supprimer
-                  </button>
-                </div>
-              </section>
-            );
-          })
+          <MemoryJournal
+            d={d}
+            visits={visits}
+            sort={sort}
+            layout={layout}
+            expanded={expanded}
+            onExpand={(key, open) =>
+              E((s) => (s[key] === open ? s : { ...s, [key]: open }))
+            }
+            Photo={Photo}
+            detail={(v) => choose(v, "detail")}
+            menu={(v, button) => choose(v, "menu", button)}
+            heart={heart}
+            repeat={repeat}
+          />
         ) : (
           <p>Tes prochaines expériences apparaîtront ici.</p>
         ))}
       {view === "Top" &&
         (ranked.length ? (
-          ranked.map((x, i) => (
-            <button className="panel" key={x.q.id} onClick={() => open(x.q)}>
-              {(x.q.cover ??
-                x.visits.find((v) => v.photos.length)?.photos[0]) && (
-                <LocalImage
-                  id={
-                    (x.q.cover ??
-                      x.visits.find((v) => v.photos.length)?.photos[0])!
-                  }
-                />
-              )}
-              <strong>
-                {i + 1}. {x.q.name}
-              </strong>
-              <span>
-                {x.average.toLocaleString("fr", { maximumFractionDigits: 2 })}
-                /20
-                <small>
-                  {x.visits.length} réalisations · {x.count} notes
-                </small>
-              </span>
-            </button>
-          ))
+          <div className="memory-top">
+            {ranked.map((g, i) => {
+              const pic =
+                g.q.cover ?? g.visits.find((v) => v.photos.length)?.photos[0];
+              return (
+                <button
+                  className="top-card"
+                  key={g.q.id}
+                  onClick={() => open(g.q)}
+                >
+                  <div className={"top-cover c" + g.q.c}>
+                    {pic ? <LocalImage id={pic} /> : <span>{cats[g.q.c]}</span>}
+                    <b className="top-position">{i + 1}</b>
+                  </div>
+                  <div className="top-caption">
+                    <strong>
+                      {i + 1}. {g.q.name}
+                    </strong>
+                    <span className="top-score">
+                      {g.average!.toLocaleString("fr", {
+                        maximumFractionDigits: 2,
+                      })}
+                      /20
+                    </span>
+                    <small>
+                      {g.visits.length} expérience
+                      {g.visits.length > 1 ? "s" : ""} ·{" "}
+                      {g.visits.filter((v) => v.rating !== null).length} note
+                      {g.visits.filter((v) => v.rating !== null).length > 1
+                        ? "s"
+                        : ""}
+                    </small>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         ) : (
           <p>Note une expérience pour commencer ton Top.</p>
         ))}
       {view === "Galerie" && (
         <>
-          <div className="gallery">
-            {photos.map((p, i) => (
+          <div className="gallery memory-gallery">
+            {photos.map((p) => (
               <div key={p.id}>
-                <Photo id={p.id} onOpen={() => P(i)} />
-                <button onClick={() => P(i)}>Ouvrir · {p.v.day}</button>
+                <Photo id={p.id} onOpen={() => P(p.id)} />
+                <button className="gallery-caption" onClick={() => P(p.id)}>
+                  <b>{d.quests.find((q) => q.id === p.v.q)?.name}</b>
+                  <span>Ouvrir · {p.v.day}</span>
+                </button>
               </div>
             ))}
           </div>
           {!photos.length && (
             <p>Ajoute des photos à tes expériences pour remplir ta galerie.</p>
           )}
-          {photo >= 0 && photos[photo] && (
-            <dialog open className="lightbox">
-              <button onClick={() => P(-1)}>Fermer</button>
-              {source && <img src={source} alt="Souvenir" />}
-              <div className="actions">
-                <button disabled={photo === 0} onClick={() => P(photo - 1)}>
-                  Précédente
-                </button>
-                <button
-                  disabled={photo === photos.length - 1}
-                  onClick={() => P(photo + 1)}
-                >
-                  Suivante
-                </button>
-                <button
-                  onClick={() => {
-                    const v = photos[photo].v;
-                    P(-1);
-                    edit(
-                      d.quests.find((q) => q.id === v.q)!,
-                      v,
-                    );
-                  }}
-                >
-                  Voir l’expérience
-                </button>
-              </div>
-            </dialog>
-          )}
         </>
       )}
-      {view === "Comparer" && <Comparator d={d} Photo={Photo} />}
-      {view === "Tier lists" && (
-        <TierLists d={d} cat={cat} commit={commit} Photo={Photo} />
+      {view === "Comparer" && (
+        <Comparator d={d} Photo={Photo} visits={visits} />
       )}
-    </>
+      {view === "Tier lists" && (
+        <TierLists
+          d={d}
+          cat={filters.category}
+          commit={commit}
+          Photo={Photo}
+          visibleIds={new Set(visits.map((v) => v.q))}
+          filtered={!!filtered}
+        />
+      )}
+      {tools && (
+        <BottomSheet
+          title="Rechercher et filtrer"
+          className="memory-options"
+          onClose={() => Tools(false)}
+        >
+          <label>
+            Recherche
+            <input
+              type="search"
+              aria-label="Rechercher les souvenirs"
+              placeholder="Souvenir, quête, ville, tag…"
+              value={filters.query}
+              onChange={(e) => patch({ query: e.target.value })}
+            />
+          </label>
+          <div className="compact-filter-grid">
+            <label>
+              Catégorie
+              <select
+                aria-label="Catégorie des souvenirs"
+                value={filters.category}
+                onChange={(e) => patch({ category: +e.target.value })}
+              >
+                <option value={-1}>Toutes les catégories</option>
+                {cats.map((name, i) => (
+                  <option value={i} key={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Lieu
+              <input
+                aria-label="Ville du souvenir"
+                placeholder="Ville de la quête ou lieu"
+                value={filters.city}
+                onChange={(e) => patch({ city: e.target.value })}
+              />
+            </label>
+          </div>
+          <label>
+            Date
+            <input
+              type="date"
+              aria-label="Date du souvenir"
+              value={filters.date}
+              onChange={(e) => patch({ date: e.target.value })}
+            />
+          </label>
+          <label>
+            Tag des souvenirs
+            <select
+              aria-label="Tag des souvenirs"
+              value={filters.tag}
+              onChange={(e) => patch({ tag: e.target.value })}
+            >
+              <option value="">Tous les tags</option>
+              {allTags(d).map((tag) => (
+                <option key={tag}>{tag}</option>
+              ))}
+            </select>
+          </label>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={filters.hearts}
+              onChange={(e) => patch({ hearts: e.target.checked })}
+            />
+            Mes coups de cœur
+          </label>
+          <div className="actions">
+            <button
+              className="soft-button"
+              onClick={() => F(initialMemoryFilters)}
+            >
+              Tout effacer
+            </button>
+            <button className="cta" onClick={() => Tools(false)}>
+              Voir les résultats
+            </button>
+          </div>
+        </BottomSheet>
+      )}
+      {chosen && quest && target && (
+        <BottomSheet
+          title={quest.name}
+          onClose={close}
+          className="memory-actions-sheet"
+        >
+          <small>
+            {new Date(chosen.day + "T12:00:00").toLocaleDateString("fr")} ·{" "}
+            {chosen.rating === null ? "Sans note" : chosen.rating + "/20"} ·{" "}
+            {visitXP(chosen)} XP
+          </small>
+          {target.mode === "detail" && !deleting && (
+            <div className="memory-detail">
+              <p>{chosen.loc || quest.city}</p>
+              <p className="memory-full-note">{chosen.note}</p>
+              <div className="photos">
+                {chosen.photos.map((id) => (
+                  <Photo key={id} id={id} />
+                ))}
+              </div>
+            </div>
+          )}
+          {deleting ? (
+            <div className="memory-delete">
+              <h3>Mettre ce souvenir à la corbeille ?</h3>
+              <p>
+                Ses {visitXP(chosen)} XP seront retirés. Tu pourras restaurer ce
+                souvenir et ses photos depuis Réglages.
+              </p>
+              <div className="actions">
+                <button
+                  ref={cancel}
+                  className="soft-button"
+                  onClick={() => Delete(false)}
+                >
+                  Garder le souvenir
+                </button>
+                <button
+                  className="danger-button"
+                  onClick={() =>
+                    commit({
+                      ...d,
+                      visits: d.visits.filter((v) => v.id !== chosen.id),
+                    })
+                  }
+                >
+                  Mettre à la corbeille
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="memory-menu">
+              <button
+                ref={editButton}
+                onClick={() => {
+                  close();
+                  edit(quest, chosen);
+                }}
+              >
+                <Pencil />
+                Modifier
+              </button>
+              <button
+                onClick={() => {
+                  close();
+                  open(quest);
+                }}
+              >
+                <ListChecks />
+                Voir la quête
+              </button>
+              <button
+                onClick={() => {
+                  close();
+                  repeat(quest);
+                }}
+              >
+                <Plus />
+                Revivre
+              </button>
+              <button className="danger-button" onClick={() => Delete(true)}>
+                <Trash2 />
+                Supprimer
+              </button>
+            </div>
+          )}
+        </BottomSheet>
+      )}
+      {photo && (
+        <BottomSheet
+          title={
+            d.quests.find((q) => q.id === photo.v.q)?.name ?? "Photo du voyage"
+          }
+          className="memory-lightbox"
+          closeLabel="Fermer"
+          onClose={() => P("")}
+        >
+          <div className="gallery-full-photo">
+            {source ? (
+              <img src={source} alt="Souvenir" />
+            ) : (
+              <p>
+                {photoError
+                  ? "Photo indisponible sur cet appareil"
+                  : "Chargement…"}
+              </p>
+            )}
+          </div>
+          <small>
+            {photo.v.day} · {photoIndex + 1} / {photos.length}
+          </small>
+          <div className="gallery-navigation">
+            <button
+              disabled={photoIndex <= 0}
+              aria-label="Précédente"
+              onClick={() => P(photos[photoIndex - 1].id)}
+            >
+              <ChevronLeft />
+            </button>
+            <button
+              onClick={() => {
+                P("");
+                edit(
+                  d.quests.find((q) => q.id === photo.v.q)!,
+                  photo.v,
+                );
+              }}
+            >
+              Voir l’expérience
+            </button>
+            <button
+              disabled={photoIndex >= photos.length - 1}
+              aria-label="Suivante"
+              onClick={() => P(photos[photoIndex + 1].id)}
+            >
+              <ChevronRight />
+            </button>
+          </div>
+        </BottomSheet>
+      )}
+    </div>
   );
 }

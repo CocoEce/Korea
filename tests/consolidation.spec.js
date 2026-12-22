@@ -1,3 +1,4 @@
+import { memoryAction } from "./memory-actions.js";
 import { setRating } from "./form-helpers.js";
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
@@ -212,7 +213,7 @@ test("Recherche globale, tags, couvertures, export PNG et carnet lisible", async
       .getByRole("heading", { name: "Expériences", exact: true }),
   ).toBeVisible();
   await p.getByLabel("Fermer la recherche globale", { exact: true }).click();
-  await text(p, "Voir la quête");
+  await memoryAction(p, "Voir la quête");
   await p.getByText("Photo de couverture", { exact: true }).click();
   await p
     .getByRole("button", { name: "Choisir la couverture 1", exact: true })
@@ -271,11 +272,7 @@ test("Fusion avec aperçu sans gain puis récupération immédiate", async ({
   await personal(p, "Source fictive");
   await personal(p, "Destination fictive");
   const before = await state(p);
-  await p
-    .locator(".memory")
-    .filter({ hasText: "Source fictive" })
-    .getByRole("button", { name: "Voir la quête", exact: true })
-    .click();
+  await memoryAction(p, "Voir la quête", "Source fictive");
   await p.getByText("Fusionner avec une autre quête", { exact: true }).click();
   await p
     .getByLabel(/^Quête de destination/)
@@ -312,10 +309,7 @@ test("Quête et lieu supprimés restent récupérables, avec filtres du carnet",
 }) => {
   await boot(p);
   await personal(p, "Quête à récupérer fictive");
-  await p
-    .locator(".memory")
-    .getByRole("button", { name: "Voir la quête", exact: true })
-    .click();
+  await memoryAction(p, "Voir la quête");
   await p
     .getByRole("button", { name: "Supprimer la quête", exact: true })
     .click();
@@ -373,6 +367,10 @@ test("Les coups de cœur réalisés restent séparés des envies et filtrent le 
     await setRating(f, 0);
   });
   await p.getByRole("button", { name: "Coup de cœur", exact: true }).click();
+  await expect(
+    p.getByRole("button", { name: "Coup de cœur", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await state(p)).hearts.length).toBe(1);
   await personal(p, "Deuxième découverte fictive", async (f) => {
     await setRating(f, 20);
   });

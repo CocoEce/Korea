@@ -1,3 +1,4 @@
+import { memoryAction } from "./memory-actions.js";
 import { setRating } from "./form-helpers.js";
 import { test, expect } from "@playwright/test";
 test("Sauvegarde fractionnée : partie absente et restauration complète avec photos", async ({
@@ -80,11 +81,7 @@ test("Corbeille récupérable et comparateur", async ({ page }) => {
   await page.getByRole("button", { name: "Comparer", exact: true }).click();
   await expect(page.locator(".compare-grid section")).toHaveCount(2);
   await page.getByText("Journal", { exact: true }).click();
-  await page
-    .locator(".memory")
-    .first()
-    .getByRole("button", { name: "Supprimer", exact: true })
-    .click();
+  await memoryAction(page, "Supprimer");
   await expect(page.locator(".memory")).toHaveCount(1);
   await page.getByLabel("Réglages", { exact: true }).click();
   await page.getByText("Corbeille · 1 souvenirs", { exact: true }).click();

@@ -40,6 +40,7 @@ import { load, update, persist, image, resize } from "./store";
 import "./style.css";
 import "./profile.css";
 import "./quests.css";
+import "./memories.css";
 import { cleanCovers } from "./media-refs";
 import { QuestOrganization } from "./quest-organization";
 import { GAME } from "./game-config";
@@ -141,7 +142,8 @@ function Photo({
       ref={ref}
       className="thumbPhoto"
       aria-label="Agrandir la photo"
-      onClick={async () => {
+      onClick={async (e) => {
+        e.currentTarget.focus();
         if (onOpen) return onOpen();
         const blob = file || (await image(id));
         if (!blob) return;
@@ -640,9 +642,11 @@ function App({ start }: { start: Data }) {
           ? "profile-page"
           : tab === "Quêtes"
             ? "quest-page"
-            : tab === "Édition"
-              ? "experience-page"
-              : undefined
+            : tab === "Souvenirs"
+              ? "memories-page"
+              : tab === "Édition"
+                ? "experience-page"
+                : undefined
       }
     >
       <fieldset disabled={busy}>

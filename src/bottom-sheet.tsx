@@ -8,17 +8,21 @@ export function BottomSheet({
   children,
   className = "",
   closeLabel = "Fermer le panneau",
+  returnFocus,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   className?: string;
   closeLabel?: string;
+  returnFocus?: () => HTMLElement | null | undefined;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const close = useRef(onClose);
+  const restore = useRef(returnFocus);
   close.current = onClose;
+  restore.current = returnFocus;
   useLayoutEffect(() => {
     const dialog = ref.current!;
     const opener = document.activeElement as HTMLElement | null;
@@ -30,7 +34,7 @@ export function BottomSheet({
     return () => {
       dialog.close();
       document.body.style.overflow = overflow;
-      opener?.focus({ preventScroll: true });
+      (restore.current?.() ?? opener)?.focus({ preventScroll: true });
       window.scrollTo(0, y);
     };
   }, []);

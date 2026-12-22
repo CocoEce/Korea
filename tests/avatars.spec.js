@@ -1,3 +1,4 @@
+import { memoryAction } from "./memory-actions.js";
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 test.use({ viewport: { width: 375, height: 812 } });
@@ -39,10 +40,7 @@ test("Avatar obtenu : palier 6, rétrogradation, restauration et choix conservé
   await p.reload();
   await expect(p.locator(".level-reward")).toHaveCount(0);
   await nav(p, "Souvenirs");
-  await p
-    .locator(".memory")
-    .getByRole("button", { name: "Supprimer", exact: true })
-    .click();
+  await memoryAction(p, "Supprimer");
   await nav(p, "Profil");
   await expect(p.locator(".avatar-name")).toHaveText("Tourisgnouf");
   await p.locator(".gear").click();

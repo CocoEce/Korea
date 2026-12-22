@@ -1,6 +1,6 @@
 # Lot 2 — Quêtes et expériences, prévisualisation locale
 
-Branche `codex/quetes-experiences-lot2`, issue du Lot 1 publié. **Aucun push ni déploiement de ce lot.** La validation du propriétaire est attendue avant publication et avant le Lot 3.
+Branche `codex/quetes-experiences-lot2`, issue du Lot 1 publié. **Aucun push ni déploiement de ce lot.** Le propriétaire a ensuite autorisé le [Lot 3](Souvenirs-Lot3.md) en local. La publication reste soumise à sa validation.
 
 ## Quêtes
 
