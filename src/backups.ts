@@ -5,6 +5,7 @@ import {
   ids,
   image,
   snapshotBefore,
+  progressionPoint,
   type RecoveryPoint,
 } from "./store";
 import { migrate, ledger, merge, restoreCatalog, type Data } from "./model";
@@ -86,7 +87,12 @@ export async function exportParts(d: Data, partSize = 64 * 1024 ** 2) {
   }
   return { size: totalSize, parts: groups.length };
 }
-export type Prepared = { d: Data; token: string; ids: string[] };
+export type Prepared = {
+  d: Data;
+  token: string;
+  ids: string[];
+  migrationSource?: Data;
+};
 export async function prepareRestore(
   files: File[],
   current: Data,
@@ -97,6 +103,7 @@ export async function prepareRestore(
     stage = db.table<ArrayBuffer, string>("staging");
   let snapshot = "",
     data: Data | undefined,
+    migrationSource: Data | undefined,
     batchId = "",
     groups: string[][] | undefined;
   const seen = new Set<number>(),
@@ -140,7 +147,9 @@ export async function prepareRestore(
         if (snapshot && text !== snapshot)
           throw Error("Parties de sauvegardes incompatibles");
         snapshot = text;
-        data = ledger(migrate(JSON.parse(text)));
+        const raw = JSON.parse(text);
+        data = ledger(migrate(raw));
+        if (raw.rulesVersion !== 2) migrationSource = raw;
         let part = 0;
         const manifest = entries.find((e) => e.filename === "batch.json");
         if (manifest) {
@@ -212,7 +221,7 @@ export async function prepareRestore(
     )
       throw Error("Sauvegarde incomplète");
     data = restoreCatalog(data, current);
-    return { d: data, token, ids: [...photos] };
+    return { d: data, token, ids: [...photos], migrationSource };
   } catch (e) {
     await stage
       .where(":id")
@@ -301,6 +310,7 @@ export async function applyPrepared(prev: Data, p: Prepared) {
         }
         await db.table("images").put(b, id);
       }
+      if (p.migrationSource) await progressionPoint(p.migrationSource);
       await app.put(d, "main");
       await db
         .table("staging")

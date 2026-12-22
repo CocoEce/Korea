@@ -1,7 +1,7 @@
 import { useState, type ComponentType } from "react";
 import { Award, ChartNoAxesCombined, Sparkles } from "lucide-react";
 import type { Data } from "./model";
-import { AVATARS } from "./avatar-config";
+import { AVATARS, avatarAt } from "./avatar-config";
 import { AvatarRoom } from "./avatar-room";
 import { PersonalStats } from "./profile";
 import { BottomSheet } from "./bottom-sheet";
@@ -11,10 +11,12 @@ export function ImmersiveProfile({
   d,
   level,
   badges,
+  selectAvatar,
 }: {
   d: Data;
   level: number;
   badges: Badge[];
+  selectAvatar: (id: string) => Promise<void>;
 }) {
   const [panel, P] = useState<"stamps" | "stats" | "evolutions" | null>(null);
   const [stamp, S] = useState(-1);
@@ -26,6 +28,7 @@ export function ImmersiveProfile({
       .flatMap((c) => AVATARS.filter((a) => a.id === c.avatarId)),
   ];
   const obtained = badges.filter((x) => x[2] >= x[3]).length;
+  const selected = avatarAt(d.avatarChoices, level, d.selectedAvatarId);
   return (
     <div className="immersive-profile">
       <header className="profile-heading">
@@ -119,9 +122,30 @@ export function ImmersiveProfile({
                   <figcaption>
                     {a.name}
                     <small>Niveau {a.levelMin}</small>
+                    {a.levelMin > level ? (
+                      <small>
+                        Temporairement indisponible · niveau {a.levelMin} requis
+                      </small>
+                    ) : selected.id === a.id ? (
+                      <small>Avatar actif</small>
+                    ) : (
+                      <button
+                        className="soft-button"
+                        onClick={() => selectAvatar(a.id)}
+                      >
+                        Utiliser cet avatar
+                      </button>
+                    )}
                   </figcaption>
                 </figure>
               ))}
+              {!!d.pendingEvolutions.length && (
+                <p className="pending-evolutions">
+                  Évolutions en attente : niveaux{" "}
+                  {d.pendingEvolutions.join(", ")}. Une réalisation apportant
+                  une influence permettra de choisir leur branche.
+                </p>
+              )}
             </div>
           )}
         </BottomSheet>

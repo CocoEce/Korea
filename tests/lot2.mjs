@@ -48,7 +48,7 @@ test("Aperçu XP : enrichissement +12, total 52, rejeu zéro, retrait et note z�
   assert.equal(experiencePreview(d, q, { ...v, rating: 0 }).delta, 8);
   assert.deepEqual(d.visits, [v]);
 });
-test("Aperçu et validation partagent base figée, ordinal et coefficients 100/50/25/10/0", () => {
+test("Aperçu et validation partagent base figée, ordinal et coefficients 100/50/25/10/10", () => {
   const d = {
     ...blank(),
     quests: [q],
@@ -66,7 +66,7 @@ test("Aperçu et validation partagent base figée, ordinal et coefficients 100/5
     d.visits.push(prepared);
     d.counters[q.id] = n;
   }
-  assert.deepEqual(gains, [40, 20, 10, 4, 0]);
+  assert.deepEqual(gains, [40, 20, 10, 4, 4]);
   d.visits = [];
   assert.equal(difficultyLocked(d, q), true);
 });

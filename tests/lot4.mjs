@@ -6,7 +6,7 @@ import {
   compareProgression,
 } from "../src/progression-simulation.ts";
 import { GAME } from "../src/game-config.ts";
-import { blank, total } from "../src/model.ts";
+import { blank, total, Place } from "../src/model.ts";
 import { reconcileAvatars } from "../src/avatars.ts";
 import { avatarAt } from "../src/avatar-config.ts";
 import { newLiveUnlocks } from "../src/evolution-events.ts";
@@ -23,7 +23,7 @@ test("Huit profils et quatre courbes reproductibles, seuils vivants inchangés",
   assert.equal(a.length, 8);
   assert.ok(a.every((r) => r.curves.length === 4));
   assert.deepEqual(GAME, before);
-  assert.equal(GAME.thresholds.at(-1), 528);
+  assert.equal(GAME.thresholds.at(-1), 10000);
   for (const curve of PROGRESSION.curves) {
     assert.equal(curve.thresholds[0], 0);
     assert.equal(curve.thresholds.length, 30);
@@ -145,6 +145,16 @@ test("Import massif : Culture plafonnée, fenêtres vides et branches spécialis
   d.geoEvents = [
     { place: "sim-geo", at: 100, delta: 100000, action: "discovery" },
   ];
+  d.places = [
+    Place.parse({
+      id: "sim-geo",
+      name: "Maps fictif",
+      kind: "address",
+      source: "google-maps",
+      discoveredAt: 100,
+      geoXP: 100000,
+    }),
+  ];
   const thresholds = Array.from({ length: 30 }, (_, i) => i * 5000);
   const result = reconcileAvatars(d, "replay", thresholds, "units", {
     geography: 0.05,
@@ -158,7 +168,8 @@ test("Import massif : Culture plafonnée, fenêtres vides et branches spécialis
     "units",
     { geography: 0.05, geographyCap: 0.1 },
   );
-  assert.deepEqual(empty.avatarChoices[0].historical, [0, 0, 0, 0]);
+  assert.equal(empty.avatarChoices.length, 0);
+  assert.deepEqual(empty.pendingEvolutions, [6, 11, 16, 21]);
   const branches = compareProgression()
     .filter((r) => ["food", "snack", "culture", "local"].includes(r.profile.id))
     .map((r) => {
@@ -170,7 +181,8 @@ test("Import massif : Culture plafonnée, fenêtres vides et branches spécialis
 test("Révélation seulement après nouveau choix live, pas après restauration ou import", () => {
   const prev = blank(),
     fixture = influenceFixture();
-  let d = recordTransition(prev, fixture, 1000);
+  const thresholds = Array.from({ length: 30 }, (_, i) => i * 5);
+  let d = recordTransition(prev, fixture, 1000, thresholds);
   const choices = structuredClone(d.avatarChoices);
   assert.ok(newLiveUnlocks(prev, d).length > 0);
   assert.deepEqual(newLiveUnlocks(prev, d, true), []);

@@ -120,6 +120,7 @@ test("Migration historique déterministe sans inventer un instant de déblocage"
     },
   ];
   delete d.schema;
+  delete d.rulesVersion;
   delete d.avatarChoices;
   const next = migrate(d);
   assert.equal(total(next), 216);

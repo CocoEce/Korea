@@ -19,7 +19,7 @@ export function AvatarRoom({
   const [visible, V] = useState(!document.hidden);
   const [period, P] = useState(seoulPeriod);
   const [reaction, R] = useState(0);
-  const current = avatarAt(d.avatarChoices, level);
+  const current = avatarAt(d.avatarChoices, level, d.selectedAvatarId);
   const kind = (current.category ?? "arrival") as SceneKind;
   const prestige = current.levelMin >= PROFILE.prestigiousFrom;
   const running = visible && !paused && !reduced;

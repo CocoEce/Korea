@@ -3,7 +3,7 @@ import {
   PROFILES,
   type ProgressionProfile,
 } from "./progression-config.ts";
-import { blank, visitXP, type Data, type Q, type V } from "./model.ts";
+import { blank, visitXP, Place, type Data, type Q, type V } from "./model.ts";
 import { reconcileAvatars } from "./avatars.ts";
 import { AVATAR_RULES } from "./avatar-config.ts";
 import { realizationInfluence } from "./influence.ts";
@@ -81,6 +81,16 @@ export function simulateProgression(
     maps += count;
     const delta = count * PROGRESSION.maps.xp;
     score += delta;
+    d.places.push(
+      Place.parse({
+        id: "sim-geo-" + serial,
+        name: "Lot de lieux fictifs",
+        kind: "address",
+        source: "google-maps",
+        discoveredAt: when,
+        geoXP: delta,
+      }),
+    );
     d.geoEvents.push({
       id: "sim-geo-" + serial,
       place: "sim-geo-" + serial++,

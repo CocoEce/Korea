@@ -1,4 +1,4 @@
-import { State, visitXP, bonus, coefficient, type Data } from "./model.ts";
+import { migrate, visitXP, bonus, coefficient, type Data } from "./model.ts";
 import { normalizeTags } from "./search.ts";
 export function mergeQuests(
   d: Data,
@@ -10,20 +10,23 @@ export function mergeQuests(
     b = d.quests.find((q) => q.id === target);
   if (!a || !b || source === target || a.mergedInto || b.mergedInto)
     throw Error("Choisir deux quêtes distinctes actives");
-  const group = [...d.visits, ...d.trash.map((x) => x.visit)]
-    .filter((v) => v.q === source || v.q === target)
-    .sort((a, b) => a.time - b.time || a.id.localeCompare(b.id));
+  const count = (id: string) =>
+    Math.max(
+      d.counters[id] ?? 0,
+      ...[...d.visits, ...d.trash.map((x) => x.visit)]
+        .filter((v) => v.q === id)
+        .map((v) => v.ordinal ?? 0),
+    );
   const adjust = (v: Data["visits"][number]) =>
     v.q === source || v.q === target
       ? {
           ...v,
           q: target,
           originQuest: v.originQuest ?? v.q,
-          ordinal: group.findIndex((w) => w.id === v.id) + 1,
           xpLock: v.xpLock ?? {
             xp: visitXP(v),
             bonus: bonus(v),
-            scale: v.base * coefficient(v.ordinal ?? 1),
+            scale: v.base * coefficient(v.ordinal ?? 1, v.rulesVersion),
           },
         }
       : v;
@@ -85,7 +88,7 @@ export function mergeQuests(
     hidden: d.hidden.filter((id) => id !== source),
     counters: {
       ...d.counters,
-      [target]: (d.counters[source] ?? 0) + (d.counters[target] ?? 0),
+      [target]: count(source) + count(target),
     },
     tiers: d.tiers.map((t) => {
       const items = t.items.filter((x) => x.q !== source);
@@ -102,7 +105,7 @@ export function undoMerge(d: Data, id: string): Data {
     throw Error(
       "Récupération immédiate indisponible après d’autres modifications. Utilise une sauvegarde antérieure.",
     );
-  const before = State.parse(JSON.parse(op.snapshot));
+  const before = migrate(JSON.parse(op.snapshot));
   return {
     ...before,
     revision: d.revision,

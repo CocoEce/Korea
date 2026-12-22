@@ -3,7 +3,7 @@ import { coefficient, type Data, type V } from "./model.ts";
 // Une édition enrichit les XP mais ne constitue pas une réalisation supplémentaire.
 export function realizationInfluence(v: V) {
   return Math.min(
-    v.xpLock?.scale ?? v.base * coefficient(v.ordinal ?? 1),
+    v.xpLock?.scale ?? v.base * coefficient(v.ordinal ?? 1, v.rulesVersion),
     v.legacyXP ?? v.xpLock?.xp ?? Infinity,
   );
 }

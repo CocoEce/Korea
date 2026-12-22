@@ -1,4 +1,4 @@
-import { GAME } from "./game-config.ts";
+import { GAME, LEGACY_GAME } from "./game-config.ts";
 import { costs, type Q } from "./model.ts";
 import type { Data, V } from "./model";
 export function oldXP(v: V[]) {
@@ -18,7 +18,10 @@ export const bonus = (v: V) =>
   GAME.bonus.location * +!!(v.loc.trim() || v.place) +
   GAME.bonus.rating * +(v.rating !== null) +
   GAME.bonus.note * +!!v.note.trim();
-export const coefficient = (n: number) => GAME.repeat[n - 1] ?? 0;
+export const coefficient = (n: number, version = GAME.version as number) =>
+  version === 1
+    ? (LEGACY_GAME.repeat[n - 1] ?? 0)
+    : (GAME.repeat[n - 1] ?? GAME.repeatTail);
 export function visitXP(v: V, n = 1) {
   if (v.xpLock)
     return Math.max(
@@ -31,11 +34,13 @@ export function visitXP(v: V, n = 1) {
       v.legacyXP +
         Math.round(
           v.base *
-            coefficient(v.ordinal ?? n) *
+            coefficient(v.ordinal ?? n, v.rulesVersion) *
             (bonus(v) - (v.legacyBonus ?? 0)),
         ),
     );
-  return Math.round(v.base * coefficient(v.ordinal ?? n) * (1 + bonus(v)));
+  return Math.round(
+    v.base * coefficient(v.ordinal ?? n, v.rulesVersion) * (1 + bonus(v)),
+  );
 }
 export function xp(v: V[]) {
   return v.reduce((sum, w, i) => sum + visitXP(w, i + 1), 0);

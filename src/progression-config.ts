@@ -1,6 +1,6 @@
-import { GAME } from "./game-config.ts";
+import { GAME, LEGACY_GAME } from "./game-config.ts";
 
-// Proposals only. Never assign these thresholds to GAME or a saved state.
+// Comparaisons internes ; la courbe active reste définie dans GAME.
 export const PROGRESSION = {
   weeks: 26,
   targetWeek: 26 * 0.8,
@@ -8,17 +8,17 @@ export const PROGRESSION = {
   difficultyWeights: [25, 40, 25, 8, 2],
   maps: {
     xp: GAME.influence.geographyUnitXP,
-    unitsPerPlace: 0.05,
+    unitsPerPlace: GAME.influence.geography,
     cap: GAME.influence.geographyCap,
   },
   curves: [
     {
       id: "current",
-      name: "Actuelle",
+      name: "Ancienne",
       final: 528,
       power: 1,
       color: "#87968b",
-      thresholds: GAME.thresholds,
+      thresholds: LEGACY_GAME.thresholds,
     },
     ...[
       {

@@ -1,6 +1,7 @@
 import { memoryAction } from "./memory-actions.js";
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
+import { seedGeography } from "./progression-fixtures.js";
 test.use({ viewport: { width: 375, height: 812 } });
 const nav = (p, name) =>
   p.locator("nav").getByRole("button", { name, exact: true }).click();
@@ -10,6 +11,7 @@ test("Avatar obtenu : palier 6, rétrogradation, restauration et choix conservé
   p.on("dialog", (d) => d.accept());
   await p.emulateMedia({ reducedMotion: "reduce" });
   await p.goto("http://127.0.0.1:4175/");
+  await seedGeography(p);
   await nav(p, "Profil");
   await expect(p.locator(".avatar-name")).toHaveText("Tourisgnouf");
   await expect(p.locator(".avatar-history")).toHaveCount(0);
@@ -49,6 +51,14 @@ test("Avatar obtenu : palier 6, rétrogradation, restauration et choix conservé
     .getByRole("button", { name: "Restaurer le souvenir", exact: true })
     .click();
   await nav(p, "Profil");
+  await expect(p.locator(".avatar-name")).toHaveText("Tourisgnouf");
+  await p.getByRole("button", { name: /Évolutions/ }).click();
+  await p
+    .locator("figure")
+    .filter({ hasText: "Bibimgnouf" })
+    .getByRole("button", { name: "Utiliser cet avatar", exact: true })
+    .click();
+  await p.getByLabel("Fermer le panneau", { exact: true }).click();
   await expect(p.locator(".avatar-name")).toHaveText("Bibimgnouf");
   expect(
     await p.evaluate(async () => {

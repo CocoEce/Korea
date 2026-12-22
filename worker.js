@@ -29,14 +29,12 @@ self.onfetch = (e) => {
   )
     return;
   const key =
-    e.request.mode === "navigate"
-      ? new URL(
-          new URL(e.request.url).pathname ===
-            new URL("progression.html", self.registration.scope).pathname
-            ? "progression.html"
-            : "index.html",
-          self.registration.scope,
-        ).href
+    e.request.mode === "navigate" &&
+    [
+      self.registration.scope,
+      new URL("index.html", self.registration.scope).href,
+    ].includes(e.request.url.split(/[?#]/)[0])
+      ? new URL("index.html", self.registration.scope).href
       : e.request;
   e.respondWith(
     (async () => {
@@ -48,9 +46,21 @@ self.onfetch = (e) => {
           if (r.ok) return r;
         } catch {}
       }
-      return local || fetch(e.request);
+      return (
+        local ||
+        fetch(e.request).catch(
+          () => new Response("Page indisponible", { status: 404 }),
+        )
+      );
     })(),
   );
 };
 
-self.onmessage=(event)=>{if(event.data?.type==="ACTIVATE_UPDATE"&&event.source&&new URL(event.source.url).origin===self.location.origin)self.skipWaiting();};
+self.onmessage = (event) => {
+  if (
+    event.data?.type === "ACTIVATE_UPDATE" &&
+    event.source &&
+    new URL(event.source.url).origin === self.location.origin
+  )
+    self.skipWaiting();
+};

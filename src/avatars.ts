@@ -1,7 +1,13 @@
-import { AVATARS, AVATAR_RULES, type AvatarUnlock } from "./avatar-config.ts";
+import {
+  AVATARS,
+  AVATAR_RULES,
+  avatarAt,
+  type AvatarUnlock,
+} from "./avatar-config.ts";
 import { GAME } from "./game-config.ts";
 import type { Data } from "./model.ts";
 import { realizationInfluence } from "./influence.ts";
+import { total } from "./xp.ts";
 
 const normalized = (a: number[]) => {
   const sum = a.reduce((s, n) => s + n, 0);
@@ -38,12 +44,18 @@ export function reconcileAvatars(
   mode: "live" | "replay" = "replay",
   thresholds = GAME.thresholds,
   method: "raw" | "units" | "sqrt" = GAME.influence.method,
-  options = {
-    geography: GAME.influence.geography,
-    geographyCap: GAME.influence.geographyCap,
-  },
+  options: {
+    geography?: number;
+    geographyCap?: number;
+    deferEmpty?: boolean;
+  } = {},
 ): Data {
+  const geography = options.geography ?? GAME.influence.geography,
+    geographyCap = options.geographyCap ?? GAME.influence.geographyCap,
+    deferEmpty = options.deferEmpty ?? true;
   const choices = [...d.avatarChoices];
+  const previouslyAcquired = new Set(choices.map((c) => c.avatarId));
+  const places = new Map(d.places.map((p) => [p.id, p]));
   const pieces = new Map<
     string,
     { c: number; xp: number; base: number; recent: number }
@@ -66,7 +78,7 @@ export function reconcileAvatars(
     ...d.geoEvents.map((e, i) => ({
       ...e,
       q: "",
-      c: -1,
+      c: places.get(e.place)?.source === "google-maps" ? -1 : -2,
       order: e.sequence ?? d.events.length + i,
       key: "geo-" + e.place,
       geo: true,
@@ -87,7 +99,7 @@ export function reconcileAvatars(
         (GAME.influence.weights[p.c] ?? 1);
     }
     // Geography is a separate, bounded contribution. With no quest influence
-    // in a window it cannot select a branch on its own. Live weight remains 0.
+    // in a window it cannot select a branch on its own.
     for (const [vector, field] of [
       [historical, "xp"],
       [recent, "recent"],
@@ -99,15 +111,45 @@ export function reconcileAvatars(
           (n, p) =>
             n +
             (Math.max(0, p[field]) / GAME.influence.geographyUnitXP) *
-              options.geography,
+              geography,
           0,
         );
-      vector[2] += Math.min(geo, quests * options.geographyCap);
+      vector[2] += Math.min(geo, quests * geographyCap);
     }
     return chooseBranch(historical, recent);
   };
   let score = 0;
   const reached = new Set<number>();
+  const waiting = new Set<number>();
+  const resolve = (e: (typeof entries)[number], reconstructed: boolean) => {
+    for (const next of [...waiting].sort((a, b) => a - b)) {
+      if (score < thresholds[next - 1] - 1e-9) continue;
+      const result = influence();
+      if (deferEmpty && !result.historical.some((n) => n > 1e-10)) break;
+      if (!choices.some((c) => c.level === next)) {
+        const branch = AVATAR_RULES.branches[result.branch];
+        const avatar = AVATARS.find(
+          (a) => a.levelMin === next && a.category === branch,
+        )!;
+        choices.push({
+          level: next,
+          avatarId: avatar.id,
+          at: reconstructed ? null : e.at,
+          rules:
+            d.rulesVersion === 1
+              ? "realizations-70-30-v1"
+              : AVATAR_RULES.version,
+          source: reconstructed ? "reconstruction" : mode,
+          score: result.score,
+          recent: result.recent,
+          historical: result.historical,
+        });
+      }
+      waiting.delete(next);
+      for (const p of pieces.values()) p.recent = 0;
+      for (const p of removed.values()) p.recent = 0;
+    }
+  };
   for (const e of entries) {
     const key = e.key;
     const v = visits.get(key);
@@ -181,28 +223,47 @@ export function reconcileAvatars(
         score >= thresholds[next - 1] - 1e-9
       ) {
         reached.add(next);
-        const result = influence();
-        if (!choices.some((c) => c.level === next)) {
-          const branch = AVATAR_RULES.branches[result.branch];
-          const avatar = AVATARS.find(
-            (a) => a.levelMin === next && a.category === branch,
-          )!;
-          choices.push({
-            level: next,
-            avatarId: avatar.id,
-            at: reconstructed ? null : e.at,
-            rules: AVATAR_RULES.version,
-            source: reconstructed ? "reconstruction" : mode,
-            score: result.score,
-            recent: result.recent,
-            historical: result.historical,
-          });
+        if (!choices.some((c) => c.level === next)) waiting.add(next);
+        else {
+          for (const p of pieces.values()) p.recent = 0;
+          for (const p of removed.values()) p.recent = 0;
         }
-        for (const p of pieces.values()) p.recent = 0;
-        for (const p of removed.values()) p.recent = 0;
       }
+      if (real || reconstructed) resolve(e, reconstructed);
     }
     if (carried) removed.delete(key);
   }
-  return { ...d, avatarChoices: choices.sort((a, b) => a.level - b.level) };
+  const currentLevel = Math.max(1, thresholds.filter((n) => n <= score).length);
+  const acquired = choices.sort((a, b) => a.level - b.level);
+  const newest = acquired
+    .filter(
+      (c) => !previouslyAcquired.has(c.avatarId) && c.level <= currentLevel,
+    )
+    .at(-1);
+  const selected = newest?.avatarId ?? d.selectedAvatarId;
+  return {
+    ...d,
+    avatarChoices: acquired,
+    pendingEvolutions: [...waiting]
+      .filter(
+        (n) =>
+          thresholds[n - 1] <= score && !acquired.some((c) => c.level === n),
+      )
+      .sort((a, b) => a - b) as Data["pendingEvolutions"],
+    selectedAvatarId: avatarAt(acquired, currentLevel, selected).id,
+  };
+}
+export function selectAcquiredAvatar(d: Data, id: string): Data {
+  const currentLevel = Math.max(
+    1,
+    GAME.thresholds.filter((n) => n <= total(d)).length,
+  );
+  const avatar = AVATARS.find((a) => a.id === id);
+  if (
+    !avatar ||
+    avatar.levelMin > currentLevel ||
+    (id !== AVATARS[0].id && !d.avatarChoices.some((c) => c.avatarId === id))
+  )
+    throw Error("Cet avatar n’est pas disponible à ton niveau actuel");
+  return { ...d, selectedAvatarId: id };
 }

@@ -6,6 +6,7 @@ import {
   ids,
   snapshotBefore,
   download,
+  PROGRESSION_POINT,
   type RecoveryPoint,
 } from "./store";
 import { migrate, ledger, type Data } from "./model";
@@ -47,7 +48,7 @@ export async function recoverPoint(prev: Data, id: string) {
     for (const photo of ids(d))
       if (!(await images.get(photo)))
         throw Error("Photo absente : données actuelles conservées");
-    await db.table("snapshots").delete(id);
+    if (id !== PROGRESSION_POINT) await db.table("snapshots").delete(id);
     await snapshotBefore(prev, "Avant récupération locale");
     await app.put(d, "main");
     return d;
@@ -75,11 +76,14 @@ export function RecoveryPoints({
   }, [d.revision, revision]);
   return (
     <details className="extra-details">
-      <summary>Points de récupération locaux · {points.length}/3</summary>
+      <summary>
+        Points de récupération locaux · {points.length}/
+        {points.some((p) => p.id === "before-progression-v2") ? 4 : 3}
+      </summary>
       <p>
-        Un point conserve les données précédant une restauration ZIP. Les photos
-        sont réutilisées sur cet appareil. Ce n’est pas une copie dans Fichiers
-        ou iCloud.
+        Un point conserve les données précédant une restauration ZIP ou la
+        migration de progression. Les photos sont réutilisées sur cet appareil.
+        Ce n’est pas une copie dans Fichiers ou iCloud.
       </p>
       {points.map((point) => (
         <section key={point.id}>

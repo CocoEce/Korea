@@ -3,11 +3,10 @@ import { z } from "zod";
 
 export const AVATARS = manifest.avatars;
 export const AVATAR_RULES = {
-  version: "realizations-70-30-v1",
+  version: "realizations-70-30-maps-v2",
   branches: ["gastronomie", "snack", "culture", "vie-locale"],
   categoryBranch: [0, 2, 2, 1, 3],
   levels: manifest.evolutionLevels.filter((n) => n > 1),
-  geography: null, // XP globales uniquement ; aucune branche attribuée.
 } as const;
 const vector = z.array(z.number().finite().nonnegative()).length(4);
 export const AvatarChoice = z
@@ -27,7 +26,16 @@ export const AvatarChoice = z
     ),
   );
 export type AvatarUnlock = z.infer<typeof AvatarChoice>;
-export function avatarAt(choices: AvatarUnlock[], level: number) {
+export function avatarAt(
+  choices: AvatarUnlock[],
+  level: number,
+  selected?: string,
+) {
+  if (selected === AVATARS[0].id) return AVATARS[0];
+  const manual = choices.find(
+    (c) => c.avatarId === selected && c.level <= level,
+  );
+  if (manual) return AVATARS.find((a) => a.id === manual.avatarId)!;
   const choice = choices
     .filter((c) => c.level <= level)
     .sort((a, b) => b.level - a.level)[0];

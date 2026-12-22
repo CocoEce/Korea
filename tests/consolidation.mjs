@@ -210,7 +210,7 @@ test("Migration ancienne conserve les XP sans découverte géographique rétroac
   delete d.exports;
   const n = migrate(d);
   assert.equal(total(n), 48);
-  assert.equal(n.schema, 5);
+  assert.equal(n.schema, 6);
   assert.deepEqual(n.places, []);
   assert.deepEqual(n.geoEvents, []);
 });

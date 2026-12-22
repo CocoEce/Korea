@@ -1,7 +1,7 @@
 import { AvatarChoice } from "./avatar-config.ts";
 import { reconcileAvatars } from "./avatars.ts";
-import { GAME } from "./game-config.ts";
-import { oldXP, bonus, xp, ledger } from "./xp.ts";
+import { GAME, LEGACY_GAME } from "./game-config.ts";
+import { oldXP, bonus, xp, ledger, total, visitXP, coefficient } from "./xp.ts";
 export * from "./xp.ts";
 import { z } from "zod";
 export const cats = [
@@ -54,6 +54,7 @@ const Visit = z.object({
   photos: z.array(id),
   time: z.int().nonnegative(),
   ordinal: z.int().positive().optional(),
+  rulesVersion: z.union([z.literal(1), z.literal(2)]).optional(),
   tags: z.array(z.string()).optional(),
   friend: z.string().optional(),
   place: id.optional(),
@@ -71,6 +72,7 @@ const Visit = z.object({
 });
 export type V = z.infer<typeof Visit>;
 export const Place = z.object({
+  source: z.literal("google-maps").optional(),
   id,
   name: z.string().trim().min(1),
   kind: z.enum(["address", "district", "city"]),
@@ -119,9 +121,34 @@ export const State = z
   .object({
     format: z.literal(1),
     schema: z
-      .union([z.literal(4), z.literal(5)])
+      .union([z.literal(4), z.literal(5), z.literal(6)])
       .default(5)
-      .transform(() => 5 as const),
+      .transform(() => 6 as const),
+    rulesVersion: z.union([z.literal(1), z.literal(2)]).default(1),
+    selectedAvatarId: id.optional(),
+    pendingEvolutions: z
+      .array(
+        z.union([
+          z.literal(6),
+          z.literal(11),
+          z.literal(16),
+          z.literal(21),
+          z.literal(26),
+        ]),
+      )
+      .default([]),
+    progressionMigration: z
+      .object({
+        from: z.literal(1),
+        to: z.literal(2),
+        oldLevel: z.int().min(1).max(30),
+        newLevel: z.int().min(1).max(30),
+        xp: z.number().nonnegative(),
+        avatarIds: z.array(z.string()),
+        pendingLevels: z.array(z.number().int()),
+        acknowledged: z.boolean(),
+      })
+      .optional(),
     avatarChoices: z.array(AvatarChoice).default([]),
     places: z.array(Place).default([]),
     geoEvents: z
@@ -305,7 +332,9 @@ export type Data = z.infer<typeof State>;
 export function blank(): Data {
   return {
     format: 1,
-    schema: 5,
+    schema: 6,
+    rulesVersion: 2,
+    pendingEvolutions: [],
     avatarChoices: [],
     places: [],
     geoEvents: [],
@@ -444,7 +473,80 @@ function migrateState(raw: unknown): Data {
   };
 }
 export function migrate(raw: unknown): Data {
-  return reconcileAvatars(ledger(migrateState(raw)));
+  let d = migrateState(raw);
+  if (d.rulesVersion === 2) return reconcileAvatars(ledger(d));
+  // Stamp before ledger/replay so the new repeat tail cannot credit old visits.
+  const counters = { ...d.counters };
+  for (const v of [...d.visits, ...d.trash.map((x) => x.visit)])
+    counters[v.q] = Math.max(counters[v.q] ?? 0, v.ordinal ?? 0);
+  const positions = new Map<string, number>();
+  const stamp = (v: V, n = 1): V => {
+    const old = { ...v, rulesVersion: v.rulesVersion ?? 1 } as V;
+    if (v.ordinal !== undefined) return old;
+    const ordinal = (counters[v.q] ?? 0) + 1;
+    counters[v.q] = ordinal;
+    return {
+      ...old,
+      ordinal,
+      xpLock: v.xpLock ?? {
+        xp: visitXP(old, n),
+        bonus: bonus(v),
+        scale: v.base * coefficient(n, old.rulesVersion),
+      },
+    };
+  };
+  d = {
+    ...d,
+    counters,
+    visits: d.visits.map((v) => {
+      const n = (positions.get(v.q) ?? 0) + 1;
+      positions.set(v.q, n);
+      return stamp(v, n);
+    }),
+    trash: d.trash.map((x) => ({ ...x, visit: stamp(x.visit) })),
+  };
+  d = reconcileAvatars(
+    ledger(d),
+    "replay",
+    LEGACY_GAME.thresholds,
+    GAME.influence.method,
+    { geography: 0, geographyCap: 0, deferEmpty: false },
+  );
+  const score = total(d),
+    avatarIds = d.avatarChoices.map((c) => c.avatarId);
+  // New drafts use new rules; edits to existing visits retain their old version.
+  const historical = new Map(
+    [...d.visits, ...d.trash.map((x) => x.visit)].map((v) => [v.id, v]),
+  );
+  d = reconcileAvatars({
+    ...d,
+    rulesVersion: 2,
+    drafts: d.drafts.map((x) => ({
+      ...x,
+      visit: x.visit
+        ? {
+            ...x.visit,
+            rulesVersion: historical.get(x.visit.id)?.rulesVersion ?? 2,
+          }
+        : null,
+    })),
+  });
+  return {
+    ...d,
+    progressionMigration: {
+      from: 1,
+      to: 2,
+      oldLevel: Math.max(
+        1,
+        LEGACY_GAME.thresholds.filter((n) => n <= score).length,
+      ),
+      newLevel: Math.max(1, GAME.thresholds.filter((n) => n <= score).length),
+      xp: score,
+      avatarIds,
+      pendingLevels: d.pendingEvolutions,
+      acknowledged: false,
+    },
+  };
 }
 export function top(d: Data, c = -1) {
   return d.quests

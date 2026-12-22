@@ -2,7 +2,7 @@
 
 La demande suivant la publication des lots 1 à 4 valide la **courbe Longue : 30 niveaux, 10 000 XP, exposant 1,9**, et **10 % à partir de la quatrième réalisation, y compris toutes les suivantes**. Les bonus et bases restent inchangés. Cette décision remplace la recommandation de 8 000 XP du rapport du Lot 4.
 
-L’application publiée et le Lot 5A local utilisent encore les anciennes règles. Leur activation attend la migration du **Lot 5B**, avec XP acquis conservés, historiques et avatars acquis préservés, rapport de niveau et point de récupération. Ne pas modifier simplement les constantes avant cette migration. L’atelier public sera retiré au Lot 5B ; aucune publication de ces nouveaux travaux n’est autorisée sans nouvelle validation.
+L’application publiée utilise encore les anciennes règles. Le **Lot 5B local** active les règles validées avec une migration : XP et historiques conservés, avatars acquis préservés, rapport de niveau et point de récupération avant écriture. L’atelier est retiré de la distribution locale. Voir [le rapport du Lot 5B](Progression-Lot5B.md). Aucune publication de ces nouveaux travaux n’est autorisée sans nouvelle validation.
 
 Ordre demandé :
 

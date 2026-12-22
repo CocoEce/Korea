@@ -13,29 +13,18 @@ export const db = new Dexie(
   "gnouf-" + location.pathname.replace(/index\.html$/, ""),
 );
 db.version(1).stores({ app: "", images: "" });
-db.version(2)
-  .stores({ app: "", images: "" })
-  .upgrade(async (tx) => {
-    const previous = await tx.table("app").get("main");
-    if (previous) await tx.table("app").put(migrate(previous), "main");
-  });
-db.version(3)
-  .stores({ app: "", images: "", staging: "" })
-  .upgrade(async (tx) => {
-    const d = await tx.table("app").get("main");
-    if (d) await tx.table("app").put(migrate(d), "main");
-  });
-db.version(4)
-  .stores({ app: "", images: "", staging: "" })
-  .upgrade(async (tx) => {
-    const d = await tx.table("app").get("main");
-    if (d) await tx.table("app").put(migrate(d), "main");
-  });
-db.version(5)
+db.version(2).stores({ app: "", images: "" });
+db.version(3).stores({ app: "", images: "", staging: "" });
+db.version(4).stores({ app: "", images: "", staging: "" });
+db.version(5).stores({ app: "", images: "", staging: "", snapshots: "id,at" });
+db.version(6)
   .stores({ app: "", images: "", staging: "", snapshots: "id,at" })
   .upgrade(async (tx) => {
-    const d = await tx.table("app").get("main");
-    if (d) await tx.table("app").put(migrate(d), "main");
+    const raw = await tx.table("app").get("main");
+    if (raw) {
+      if (raw.rulesVersion !== 2) await progressionPoint(raw);
+      await tx.table("app").put(upgradedState(raw), "main");
+    }
   });
 export const app = db.table<Data, string>("app"),
   images = db.table<Blob | ArrayBuffer, string>("images");
@@ -44,7 +33,24 @@ export async function image(id: string) {
   return b instanceof ArrayBuffer ? new Blob([b], { type: "image/jpeg" }) : b;
 }
 export async function load() {
-  let d = migrate((await app.get("main")) || blank());
+  // Also handles an old state restored into a v6 database; serialize two opens.
+  let d = await db.transaction(
+    "rw",
+    app,
+    images,
+    db.table("snapshots"),
+    async () => {
+      const raw = await app.get("main");
+      if (!raw) return blank();
+      if (raw.rulesVersion !== 2) {
+        await progressionPoint(raw);
+        const next = upgradedState(raw);
+        await app.put(next, "main");
+        return next;
+      }
+      return migrate(raw);
+    },
+  );
   d = merge(d, Catalog.parse(JSON.parse(initial)));
   return ledger(d);
 }
@@ -57,11 +63,21 @@ export async function update(d: Data) {
 }
 export const ids = (d: Data) => [
   ...new Set([
-    ...d.visits.flatMap((v) => v.photos),
-    ...d.places.flatMap((p) => p.photos),
-    ...d.quests.flatMap((q) => q.photos ?? []),
-    ...d.trash.flatMap((x) => x.visit.photos),
-    ...d.drafts.flatMap((x) => x.visit?.photos ?? []),
+    ...(d.visits ?? []).flatMap((v) => v.photos ?? []),
+    ...(d.places ?? []).flatMap((p) => [
+      ...(p.photos ?? []),
+      ...(p.cover ? [p.cover] : []),
+    ]),
+    ...(d.quests ?? []).flatMap((q) => [
+      ...(q.photos ?? []),
+      ...(q.cover ? [q.cover] : []),
+    ]),
+    ...(d.trash ?? []).flatMap((x) => x.visit.photos ?? []),
+    ...(d.drafts ?? []).flatMap((x) => [
+      ...(x.visit?.photos ?? []),
+      ...(x.quest.photos ?? []),
+      ...(x.quest.cover ? [x.quest.cover] : []),
+    ]),
   ]),
 ];
 export async function persist(
@@ -165,10 +181,56 @@ export type RecoveryPoint = {
   ids: string[];
   size: number;
 };
+export const PROGRESSION_POINT = "before-progression-v2";
+function upgradedState(raw: Data) {
+  const now = Date.now();
+  return {
+    ...migrate(raw),
+    revision: (raw.revision ?? 0) + 1,
+    changed: now,
+    since: raw.since || now,
+  };
+}
+export async function progressionPoint(raw: Data) {
+  const table = db.table<RecoveryPoint>("snapshots");
+  if (await table.get(PROGRESSION_POINT)) return;
+  const value = raw as any;
+  const refs = new Set<string>();
+  const collect = (x: any) => {
+    if (!x) return;
+    for (const id of x.photos ?? []) refs.add(id);
+    if (x.cover) refs.add(x.cover);
+  };
+  for (const x of [
+    ...(value.visits ?? []),
+    ...(value.quests ?? []),
+    ...(value.places ?? []),
+  ])
+    collect(x);
+  for (const x of value.trash ?? []) collect(x.visit);
+  for (const x of value.drafts ?? []) {
+    collect(x.visit);
+    collect(x.quest);
+  }
+  for (const id of refs)
+    if (!(await images.get(id)))
+      throw Error(
+        "Migration interrompue : une photo historique est absente. Données conservées.",
+      );
+  const metadata = JSON.stringify(raw);
+  await table.put({
+    id: PROGRESSION_POINT,
+    at: Date.now(),
+    label: "Avant les règles de progression 2",
+    data: JSON.parse(metadata),
+    ids: [...refs],
+    size: new Blob([metadata]).size,
+  });
+}
 // Doit être appelé dans la même transaction que le remplacement de l’état.
 export async function snapshotBefore(d: Data, label: string) {
   const table = db.table<RecoveryPoint>("snapshots");
-  if ((await table.count()) >= 3)
+  if ((await table.filter((p) => p.id !== PROGRESSION_POINT).count()) >= 3)
     throw Error(
       "Trois points de récupération sont déjà conservés. Exporte-les ou libère-en un dans les réglages avant de restaurer.",
     );

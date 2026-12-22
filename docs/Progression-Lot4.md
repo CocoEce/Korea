@@ -1,6 +1,6 @@
 # Lot 4 — Progression, proposition locale
 
-> Décision ultérieure du propriétaire : courbe **Longue 10 000 XP, exposant 1,9**, répétitions à 10 % à partir de la quatrième. La recommandation de 8 000 XP ci-dessous est historique. L’activation attend la migration du Lot 5B ; le Lot 5A conserve les règles du carnet. Voir [le plan actuel](Consolidation-Plan.md).
+> Rapport historique du Lot 4, encore représentatif de la version publiée. La courbe **Longue 10 000 XP, exposant 1,9** et les répétitions à 10 % ont depuis été validées et activées dans le [Lot 5B local](Progression-Lot5B.md), qui retire l’atelier public de la distribution. Les outils internes de simulation sont conservés. Voir [le plan actuel](Consolidation-Plan.md).
 
 Branche `codex/progression-lot4`, code `97d61b7`, issue du Lot 3 `833912a`. Après la présentation locale, le propriétaire a autorisé le push et la publication des lots 2 à 4 pour les essais iPhone. Aucun backend ou appel Google ajouté. Le POC Maps et son deuxième export programmé restent indépendants et exclus de ce lot. Voir [Publication](Publication.md).
 

@@ -1,5 +1,7 @@
 # Publication pour la recette iPhone
 
+> État de la livraison publique des lots 1 à 4. Les lots 5A/5B sont locaux et nécessitent une nouvelle validation avant publication. Les règles définitives sont actives dans le [Lot 5B local](Progression-Lot5B.md) ; les anciennes règles décrites ici restent celles du site publié.
+
 > Le propriétaire a autorisé le push et la publication des **lots 2 à 4** pour les tester sur iPhone, après la première publication du Lot 1. Cette autorisation concerne le frontend statique ; le POC Google Maps et les futurs services restent indépendants. Les nouvelles courbes XP sont proposées dans l’atelier mais ne sont pas activées dans le carnet.
 
 Le propriétaire a autorisé le push et la mise à jour GitHub Pages pour tester sur iPhone. Cette autorisation remplace la consigne de rester exclusivement en local pour cette livraison.

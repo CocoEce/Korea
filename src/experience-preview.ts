@@ -9,9 +9,23 @@ import {
 } from "./model.ts";
 
 export function effectiveVisit(d: Data, q: Q, v: V, now?: number): V {
-  if (d.visits.some((w) => w.id === v.id)) return { ...v };
+  const existing = d.visits.find((w) => w.id === v.id);
+  if (existing)
+    return {
+      ...v,
+      base: existing.base,
+      ordinal: existing.ordinal,
+      rulesVersion: existing.rulesVersion,
+      xpLock: existing.xpLock,
+      legacyXP: existing.legacyXP,
+      legacyBonus: existing.legacyBonus,
+    };
   return {
     ...v,
+    rulesVersion: 2,
+    xpLock: undefined,
+    legacyXP: undefined,
+    legacyBonus: undefined,
     base: validationBase(d, q),
     ordinal: (d.counters[q.id] ?? 0) + 1,
     time: now ?? v.time,
@@ -40,7 +54,7 @@ export function experiencePreview(d: Data, q: Q, v: V) {
     editing,
     base: candidate.base,
     baseXP,
-    coefficient: coefficient(ordinal),
+    coefficient: coefficient(ordinal, candidate.rulesVersion),
     total: visitXP(candidate, ordinal),
     delta: xp(next) - xp(group),
   };

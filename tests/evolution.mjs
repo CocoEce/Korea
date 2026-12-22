@@ -31,7 +31,7 @@ const visit = (ordinal, extra = {}) => ({
 test("Répétitions, arrondi et bonus indépendants", () => {
   assert.deepEqual(
     [1, 2, 3, 4, 5].map((n) => visitXP(visit(n))),
-    [40, 20, 10, 4, 0],
+    [40, 20, 10, 4, 4],
   );
   assert.deepEqual(
     [1, 2, 3, 4, 5].map((n) =>
@@ -39,7 +39,7 @@ test("Répétitions, arrondi et bonus indépendants", () => {
         visit(n, { loc: "Seoul", note: "Bon", rating: 0, photos: ["p"] }),
       ),
     ),
-    [72, 36, 18, 7, 0],
+    [72, 36, 18, 7, 7],
   );
   assert.equal(visitXP(visit(1, { photos: ["p"] })), 52);
   assert.equal(visitXP(visit(1, { photos: ["p", "p2"] })), 52);

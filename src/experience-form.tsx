@@ -375,7 +375,7 @@ export function ExperienceForm({
             </summary>
             <div className="xp-breakdown">
               <p>
-                {v.legacyXP !== undefined || v.xpLock
+                {v.rulesVersion === 1 || v.legacyXP !== undefined || v.xpLock
                   ? `Base historique : ${preview.baseXP} XP avant bonus`
                   : `Base : ${preview.base} XP · réalisation à ${Math.round(preview.coefficient * 100)} % · ${preview.baseXP} XP avant bonus`}
               </p>
@@ -389,9 +389,9 @@ export function ExperienceForm({
                   .filter(Boolean)
                   .join(" · ") || "Aucun bonus"}
               </p>
-              {(v.legacyXP !== undefined || v.xpLock) && (
-                <small>Crédit historique conservé.</small>
-              )}
+              {(v.rulesVersion === 1 ||
+                v.legacyXP !== undefined ||
+                v.xpLock) && <small>Crédit historique conservé.</small>}
             </div>
           </details>
         )}

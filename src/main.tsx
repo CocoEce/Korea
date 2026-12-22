@@ -42,8 +42,11 @@ import "./profile.css";
 import "./quests.css";
 import "./memories.css";
 import "./evolution.css";
+import "./progression.css";
 import { EvolutionReveal } from "./evolution-reveal";
 import { newLiveUnlocks } from "./evolution-events";
+import { selectAcquiredAvatar } from "./avatars";
+import { ProgressionReport } from "./progression-report";
 import { MutationQueue } from "./mutation-queue";
 import type { DataMutation } from "./data-mutation";
 import type { AvatarUnlock } from "./avatar-config";
@@ -785,7 +788,35 @@ function App({ start }: { start: Data }) {
           />
         )}
         {tab === "Profil" && (
-          <ImmersiveProfile d={d} level={lvl} badges={badges} />
+          <>
+            {d.progressionMigration && !d.progressionMigration.acknowledged && (
+              <ProgressionReport
+                d={d}
+                acknowledge={() =>
+                  mutateMemories((d) => ({
+                    ...d,
+                    progressionMigration: d.progressionMigration
+                      ? { ...d.progressionMigration, acknowledged: true }
+                      : undefined,
+                  }))
+                }
+              />
+            )}
+            <ImmersiveProfile
+              d={d}
+              level={lvl}
+              badges={badges}
+              selectAvatar={(id) =>
+                mutateMemories((d) => selectAcquiredAvatar(d, id))
+              }
+            />
+            {!!d.pendingEvolutions.length && (
+              <p className="pending-evolutions">
+                Évolutions en attente · niveaux {d.pendingEvolutions.join(", ")}
+                . Une réalisation permettra de choisir leur branche.
+              </p>
+            )}
+          </>
         )}
         {tab === "Quêtes" && (
           <QuestBrowser
@@ -1115,11 +1146,17 @@ function App({ start }: { start: Data }) {
                 <section>
                   <h2>Application</h2>
                   <p>Catalogue v{d.version}</p>
-                  <p>
-                    <a href="./progression.html">
-                      Atelier de progression · simulation fictive
-                    </a>
-                  </p>
+                  <ProgressionReport
+                    d={d}
+                    acknowledge={() =>
+                      mutateMemories((d) => ({
+                        ...d,
+                        progressionMigration: d.progressionMigration
+                          ? { ...d.progressionMigration, acknowledged: true }
+                          : undefined,
+                      }))
+                    }
+                  />
                   <button
                     className="back"
                     onClick={() =>
@@ -1170,7 +1207,9 @@ load()
   .catch(() =>
     root.render(
       <p>
-        Stockage local inaccessible. Rouvre dans Safari avec le stockage activé.
+        Ouverture interrompue. Les données n’ont pas été réinitialisées. Ferme
+        les autres fenêtres puis réessaie avec le stockage activé. N’efface pas
+        les données du site.
       </p>,
     ),
   );
