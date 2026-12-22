@@ -13,6 +13,8 @@ Le [Lot 4 Progression](docs/Progression-Lot4.md) ajoute un atelier indépendant 
 
 ## Lancer la version incluse
 
+La demande de consolidation suivante valide la courbe Longue à 10 000 XP et les répétitions futures à 10 %, avec migration au Lot 5B. Le [Lot 5A de stabilisation](docs/Stabilisation-Lot5A.md) reste une prévisualisation locale, sans publication ni activation de ces règles. Voir [l’ordre de réalisation et les décisions](docs/Consolidation-Plan.md).
+
 Décompresser complètement le dossier. Avec Node.js 24, ouvrir un terminal dans gnouf et exécuter `node local.mjs`, ou utiliser Demarrer-Windows.cmd sur Windows. Ouvrir http://127.0.0.1:4173/ sur ce même ordinateur. Ctrl+C arrête le serveur. Aucun paquet à télécharger pour ce mode. Garder la même adresse et le même navigateur pour retrouver les données. Ne pas réutiliser cette adresse pour un autre projet sans sauvegarde.
 
 Pour tester une modification, arrêter le serveur, installer les dépendances une fois avec npm ci, exécuter npm run build puis node local.mjs. Utiliser « Mettre à jour » lorsque la nouvelle version est prête, après avoir enregistré la saisie. Ne pas effacer les données du site. Voir docs/Recette.md.

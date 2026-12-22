@@ -69,8 +69,8 @@ export function recordTransition(
         visitXP(w) - visitXP(v),
         merging
           ? "merge"
-          : [w.photos.join(), w.loc, w.rating, w.note].join("|") !==
-              [v.photos.join(), v.loc, v.rating, v.note].join("|")
+          : [w.photos.join(), w.loc, w.place, w.rating, w.note].join("|") !==
+              [v.photos.join(), v.loc, v.place, v.rating, v.note].join("|")
             ? "bonus"
             : "correction",
       );

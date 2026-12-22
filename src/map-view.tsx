@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, type ComponentType } from "react";
 import { Place, type P, type Data } from "./model";
 import { GAME } from "./game-config";
+import type { MutateData, DataMutation } from "./data-mutation";
 import { placeKinds, placeVisits, discoverPlace, mapsLink } from "./geography";
 import { fold, similar } from "./search";
 import { TagsInput, CoverPicker } from "./metadata";
@@ -16,7 +17,7 @@ export function MapView({
   onQuest,
 }: {
   d: Data;
-  commit: (d: Data, blobs?: Map<string, Blob>) => Promise<void>;
+  commit: MutateData;
   Photo: ComponentType<{ id: string; file?: Blob; onOpen?: () => void }>;
   requestId?: string;
   active?: boolean;
@@ -115,7 +116,7 @@ export function MapView({
       (cat < 0 || q.c === cat) &&
       fold([q.name, q.tags].flat().join(" ")).includes(fold(query)),
   );
-  const act = (next: Data) =>
+  const act = (next: DataMutation) =>
     commit(next).catch((e) =>
       ErrorSet(e instanceof Error ? e.message : "Écriture impossible"),
     );
@@ -154,12 +155,12 @@ export function MapView({
       if ((p.lat === null) !== (p.lng === null))
         throw Error("Renseigne latitude et longitude ensemble");
       await commit(
-        {
+        (d) => ({
           ...d,
           places: d.places.some((x) => x.id === p.id)
             ? d.places.map((x) => (x.id === p.id ? p : x))
             : [...d.places, p],
-        },
+        }),
         blobs.current,
       );
       dirty.current = false;
@@ -680,19 +681,22 @@ export function MapView({
               className="soft-button"
               aria-pressed={p.favorite}
               onClick={() =>
-                act({
+                act((d) => ({
                   ...d,
                   places: d.places.map((x) =>
                     x.id === p.id ? { ...x, favorite: !x.favorite } : x,
                   ),
-                })
+                }))
               }
             >
               {p.favorite ? "Retirer des préférés" : "Garder en préféré"}
             </button>
           </div>
           {p.discoveredAt === undefined ? (
-            <button className="cta" onClick={() => act(discoverPlace(d, p.id))}>
+            <button
+              className="cta"
+              onClick={() => act((d) => discoverPlace(d, p.id))}
+            >
               Confirmer la découverte · +{GAME.geography[p.kind]} XP
             </button>
           ) : (
@@ -771,12 +775,12 @@ export function MapView({
                   "Déplacer ce lieu dans la corbeille ? Ses associations et photos seront conservées, ses XP géographiques retirés.",
                 )
               ) {
-                act({
+                act((d) => ({
                   ...d,
                   places: d.places.map((x) =>
                     x.id === p.id ? { ...x, deletedAt: Date.now() } : x,
                   ),
-                });
+                }));
                 S("");
               }
             }}

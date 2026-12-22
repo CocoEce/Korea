@@ -372,9 +372,7 @@ export function Memories({
         <TierLists
           d={d}
           cat={filters.category}
-          commit={(next) =>
-            commit((current) => ({ ...current, tiers: next.tiers }))
-          }
+          commit={commit}
           Photo={Photo}
           visibleIds={new Set(visits.map((v) => v.q))}
           filtered={!!filtered}

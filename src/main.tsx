@@ -44,6 +44,8 @@ import "./memories.css";
 import "./evolution.css";
 import { EvolutionReveal } from "./evolution-reveal";
 import { newLiveUnlocks } from "./evolution-events";
+import { MutationQueue } from "./mutation-queue";
+import type { DataMutation } from "./data-mutation";
 import type { AvatarUnlock } from "./avatar-config";
 import { cleanCovers } from "./media-refs";
 import { QuestOrganization } from "./quest-organization";
@@ -208,7 +210,8 @@ function App({ start }: { start: Data }) {
     [offline, O] = state(false);
   const blobs = useRef(new Map<string, Blob>()),
     timer = useRef(0),
-    lock = useRef(false);
+    queue = useRef(new MutationQueue()),
+    busyCount = useRef(0);
   function tell(m: string) {
     M(m);
     clearTimeout(timer.current);
@@ -217,18 +220,90 @@ function App({ start }: { start: Data }) {
   const dirty = useRef(false);
   const mediaProblems = useRef(0);
   const photoImporting = useRef(false);
+  const photoRequests = useRef(0);
   const draftKey = useRef<string | null>(null);
   const dataRef = useRef(d);
   dataRef.current = d;
   const formRef = useRef({ q, v });
   formRef.current = { q, v };
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const formSession = useRef(0),
+    formRevision = useRef(0);
+  const [draftStatus, DraftStatus] = state("");
+  function changeQuest(next: Q) {
+    formRef.current = { ...formRef.current, q: next };
+    dirty.current = true;
+    formRevision.current++;
+    DraftStatus("Modifications à enregistrer…");
+    Qset(next);
+  }
+  function changeVisit(next: V | null) {
+    formRef.current = { ...formRef.current, v: next };
+    dirty.current = true;
+    formRevision.current++;
+    DraftStatus("Modifications à enregistrer…");
+    Vset(next);
+  }
+  const draftFlights = useRef(new Map<string, Promise<boolean>>());
+  function flushDraft(): Promise<boolean> {
+    if (!dirty.current || tabRef.current !== "Édition")
+      return Promise.resolve(true);
+    const form = formRef.current,
+      session = formSession.current,
+      revision = formRevision.current;
+    const id = draftKey.current ?? form.v?.id ?? form.q.id,
+      key = `${session}:${revision}`;
+    const existing = draftFlights.current.get(key);
+    if (existing) return existing;
+    const added = new Map(blobs.current);
+    DraftStatus("Enregistrement sur cet appareil…");
+    const work = queue.current
+      .enqueue(async () => {
+        if (session !== formSession.current || tabRef.current !== "Édition")
+          return true;
+        const current = dataRef.current;
+        await commit(
+          {
+            ...current,
+            drafts: [
+              ...current.drafts.filter((x) => x.id !== id),
+              { id, quest: form.q, visit: form.v },
+            ],
+          },
+          added,
+        );
+        if (
+          session === formSession.current &&
+          revision === formRevision.current
+        ) {
+          dirty.current = false;
+          DraftStatus(
+            photoImporting.current
+              ? "Ajout de photos en cours…"
+              : mediaProblems.current > 0
+                ? "Éléments valides enregistrés. Vérifie les photos non ajoutées."
+                : "Brouillon enregistré sur cet appareil",
+          );
+        }
+        return true;
+      })
+      .catch(() => {
+        DraftStatus("Brouillon non enregistré. Réessaie avant de quitter.");
+        return false;
+      })
+      .finally(() => draftFlights.current.delete(key));
+    draftFlights.current.set(key, work);
+    return work;
+  }
   const [pending, Pending] = state<Data | null>(null);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
       if (
         dirty.current ||
         mediaProblems.current > 0 ||
-        photoImporting.current
+        photoImporting.current ||
+        queue.current.pending > 0
       ) {
         e.preventDefault();
         e.returnValue = true;
@@ -239,117 +314,101 @@ function App({ start }: { start: Data }) {
   }, []);
   useEffect(() => {
     if (tab !== "Édition" || !dirty.current) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const flush = () => {
-      if (cancelled) return;
-      if (lock.current) {
-        timer = setTimeout(flush, 100);
-        return;
-      }
-      run(async () => {
-        const current = dataRef.current,
-          id = draftKey.current ?? v?.id ?? q.id;
-        await commit(
-          {
-            ...current,
-            drafts: [
-              ...current.drafts.filter((x) => x.id !== id),
-              { id, quest: q, visit: v },
-            ],
-          },
-          blobs.current,
-        );
-        if (formRef.current.q === q && formRef.current.v === v)
-          dirty.current = false;
-      }, true);
-    };
-    timer = setTimeout(flush, 350);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    const timer = setTimeout(() => void flushDraft(), 200);
+    return () => clearTimeout(timer);
   }, [q, v, tab]);
+  useEffect(() => {
+    const hidden = () => {
+      if (document.hidden) void flushDraft();
+    };
+    const leaving = () => {
+      void flushDraft();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", leaving);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", leaving);
+    };
+  }, []);
+  const mediaTask = useRef<Promise<void> | null>(null);
   const scrollPositions = useRef<Record<string, number>>({});
   async function go(t: string) {
+    if (mediaTask.current) await mediaTask.current;
     if (tab === "Édition" && mediaProblems.current > 0) {
       tell("Vérifie les photos non ajoutées avant de quitter.");
-      return;
+      return false;
     }
     if (tab === "Édition" && dirty.current) {
-      while (lock.current)
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      const d = dataRef.current;
-      await run(async () => {
-        const id = draftKey.current ?? v?.id ?? q.id;
-        await commit(
-          {
-            ...d,
-            drafts: [
-              ...d.drafts.filter((x) => x.id !== id),
-              { id, quest: q, visit: v },
-            ],
-          },
-          blobs.current,
-        );
-        dirty.current = false;
-      });
-      if (dirty.current) return;
+      if (!(await flushDraft()) || dirty.current) return false;
     }
     if (tab === "Édition") {
       blobs.current.clear();
       dirty.current = false;
+      formSession.current++;
     }
 
-    if (t === tab) return;
+    if (t === tab) return true;
     scrollPositions.current[tab] = window.scrollY;
     if (t === "Souvenirs") SeenMemories(true);
     T(t);
+    tabRef.current = t;
+    return true;
   }
   useLayoutEffect(() => {
     window.scrollTo(0, scrollPositions.current[tab] ?? 0);
   }, [tab]);
-  async function run(f: () => Promise<void>, quiet = false) {
-    if (lock.current) return;
-    lock.current = true;
-    if (!quiet) B(true);
+  async function run(f: () => Promise<void>, quiet = false, key?: string) {
+    if (!quiet) {
+      busyCount.current++;
+      B(true);
+    }
     try {
-      await f();
+      await queue.current.enqueue(f, key);
     } catch (e) {
       alert(
         "Opération interrompue. " +
           (e instanceof Error ? e.message : "Vérifie le stockage disponible."),
       );
     } finally {
-      if (!quiet) B(false);
-      lock.current = false;
+      if (!quiet) {
+        busyCount.current--;
+        B(busyCount.current > 0);
+      }
     }
   }
   async function importPhotos(work: () => Promise<void>) {
-    // Quiet autosave keeps controls enabled. Queue a photo selection behind its
-    // transaction rather than dropping it through run()'s duplicate-call guard.
+    photoRequests.current++;
     photoImporting.current = true;
+    busyCount.current++;
     B(true);
+    const previous = mediaTask.current;
+    const task = (async () => {
+      if (previous) await previous;
+      // Protect the text before a potentially slow camera/HEIC decode.
+      await flushDraft();
+      await run(work, true);
+    })();
+    mediaTask.current = task;
     try {
-      while (lock.current)
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      await run(work);
+      await task;
     } finally {
-      photoImporting.current = false;
-      B(false);
+      photoRequests.current--;
+      photoImporting.current = photoRequests.current > 0;
+      busyCount.current--;
+      B(busyCount.current > 0);
+      if (mediaTask.current === task) mediaTask.current = null;
+      if (!photoImporting.current && !dirty.current)
+        DraftStatus(
+          mediaProblems.current > 0
+            ? "Vérifie les photos non ajoutées."
+            : "Brouillon enregistré sur cet appareil",
+        );
+      if (document.hidden) void flushDraft();
     }
   }
   async function mutateMemories(change: (current: Data) => Data) {
-    // A quiet transaction may still be finishing when the album appears.
-    // Wait for it and derive the change from the latest persisted state.
-    B(true);
-    try {
-      while (lock.current)
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      await run(() => commit(change(dataRef.current)));
-    } finally {
-      B(false);
-    }
+    await run(() => commit(change(dataRef.current)));
   }
   async function commit(
     next: Data,
@@ -410,15 +469,18 @@ function App({ start }: { start: Data }) {
             : ""),
       );
   }
-  async function featureCommit(next: Data, added = new Map<string, Blob>()) {
-    if (lock.current) throw Error("Une sauvegarde est déjà en cours");
-    lock.current = true;
+  async function featureCommit(
+    change: DataMutation,
+    added = new Map<string, Blob>(),
+  ) {
+    busyCount.current++;
     B(true);
+    const files = new Map(added);
     try {
-      await commit(next, added);
+      await queue.current.enqueue(() => commit(change(dataRef.current), files));
     } finally {
-      B(false);
-      lock.current = false;
+      busyCount.current--;
+      B(busyCount.current > 0);
     }
   }
   useEffect(() => {
@@ -463,18 +525,20 @@ function App({ start }: { start: Data }) {
     if (
       !pending ||
       busy ||
-      lock.current ||
+      queue.current.pending > 0 ||
       !["Profil", "Quêtes", "Réglages"].includes(tab)
     )
       return;
     Pending(null);
     if (pending.version <= d.version) return;
-    const next = merge(d, {
-      version: pending.version,
-      items: pending.quests.filter((x) => !x.mine && !x.archived),
-    });
     run(async () => {
-      await persist(d, next);
+      const current = dataRef.current;
+      const next = merge(current, {
+        version: pending.version,
+        items: pending.quests.filter((x) => !x.mine && !x.archived),
+      });
+      await persist(current, next);
+      dataRef.current = next;
       set(next);
     });
   }, [pending, busy, tab, d]);
@@ -525,11 +589,10 @@ function App({ start }: { start: Data }) {
       tag: "",
     }));
   }
-  function open(x: Q) {
+  async function open(x: Q) {
     if (mediaProblems.current > 0)
       return tell("Vérifie les photos non ajoutées avant de quitter.");
-    Qset(x);
-    go("Fiche");
+    if (await go("Fiche")) Qset(x);
   }
   async function edit(x: Q, w: V | null) {
     if (mediaProblems.current > 0)
@@ -537,7 +600,11 @@ function App({ start }: { start: Data }) {
     Reward(0);
     M("");
     clearTimeout(timer.current);
-    if (tab === "Édition" && dirty.current) await go("Souvenirs");
+    if (tabRef.current === "Édition" && !(await go("Souvenirs"))) return;
+    formSession.current++;
+    formRevision.current = 0;
+    dirty.current = false;
+    DraftStatus("");
     blobs.current.clear();
     Qset(x);
     const draft =
@@ -565,7 +632,7 @@ function App({ start }: { start: Data }) {
         disabled={everDone(x)}
         aria-pressed={d.stars.includes(x.id)}
         onClick={() =>
-          run(() => commit({ ...d, stars: toggle(d.stars, x.id) }))
+          mutateMemories((d) => ({ ...d, stars: toggle(d.stars, x.id) }))
         }
       >
         <Bookmark size={18} />
@@ -575,77 +642,73 @@ function App({ start }: { start: Data }) {
   async function saveForm() {
     if (mediaProblems.current > 0)
       return tell("Vérifie les photos non ajoutées avant de terminer.");
-    while (lock.current)
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    const d = dataRef.current;
-    run(async () => {
-      if (!q.name.trim()) return tell("Indique un nom");
-      if (v && (!v.day || v.day > today())) return tell("Vérifie la date");
-      const saved = v ? effectiveVisit(d, q, v, Date.now()) : null;
-      const exists = d.quests.some((x) => x.id === q.id);
-      const next = {
-        ...d,
-        bases: saved ? { ...d.bases, [q.id]: saved.base } : d.bases,
-        counters: saved
-          ? {
-              ...d.counters,
-              [q.id]: Math.max(d.counters[q.id] ?? 0, saved.ordinal ?? 0),
-            }
-          : d.counters,
-        stars: saved ? d.stars.filter((id) => id !== q.id) : d.stars,
-        drafts: d.drafts.filter(
-          (x) => x.id !== (draftKey.current ?? saved?.id ?? q.id),
-        ),
-        quests: exists
-          ? d.quests.map((x) =>
-              x.id !== q.id
-                ? x
-                : !saved
-                  ? { ...q, customized: !q.mine || q.customized }
-                  : !difficultyLocked(d, q)
-                    ? { ...x, d: q.d, customized: !x.mine || x.customized }
-                    : x,
-            )
-          : [{ ...q, addedAt: q.addedAt ?? Date.now() }, ...d.quests],
-        visits: !saved
-          ? d.visits
-          : [...d.visits.filter((x) => x.id !== saved.id), saved].sort(
-              (a, b) => a.time - b.time,
-            ),
-      };
-      await commit(next, blobs.current);
-      C(q.c);
-      clear();
-      F(0);
-      dirty.current = false;
-      draftKey.current = null;
-      go(saved ? "Souvenirs" : "Quêtes");
-      if (saved) Celebrate({ name: q.name, xp: total(next) - total(d) });
-    });
+    if (mediaTask.current) await mediaTask.current;
+    const form = formRef.current,
+      session = formSession.current,
+      revision = formRevision.current;
+    await run(
+      async () => {
+        if (session !== formSession.current || tabRef.current !== "Édition")
+          return;
+        const d = dataRef.current,
+          { q, v } = form;
+        if (!q.name.trim()) return tell("Indique un nom");
+        if (v && (!v.day || v.day > today())) return tell("Vérifie la date");
+        const saved = v ? effectiveVisit(d, q, v, Date.now()) : null;
+        const exists = d.quests.some((x) => x.id === q.id);
+        const next = {
+          ...d,
+          bases: saved ? { ...d.bases, [q.id]: saved.base } : d.bases,
+          counters: saved
+            ? {
+                ...d.counters,
+                [q.id]: Math.max(d.counters[q.id] ?? 0, saved.ordinal ?? 0),
+              }
+            : d.counters,
+          stars: saved ? d.stars.filter((id) => id !== q.id) : d.stars,
+          drafts: d.drafts.filter(
+            (x) => x.id !== (draftKey.current ?? saved?.id ?? q.id),
+          ),
+          quests: exists
+            ? d.quests.map((x) =>
+                x.id !== q.id
+                  ? x
+                  : !saved
+                    ? { ...q, customized: !q.mine || q.customized }
+                    : !difficultyLocked(d, q)
+                      ? { ...x, d: q.d, customized: !x.mine || x.customized }
+                      : x,
+              )
+            : [{ ...q, addedAt: q.addedAt ?? Date.now() }, ...d.quests],
+          visits: !saved
+            ? d.visits
+            : [...d.visits.filter((x) => x.id !== saved.id), saved].sort(
+                (a, b) => a.time - b.time,
+              ),
+        };
+        await commit(next, blobs.current);
+        if (revision !== formRevision.current) return;
+        C(q.c);
+        clear();
+        F(0);
+        dirty.current = false;
+        draftKey.current = null;
+        go(saved ? "Souvenirs" : "Quêtes");
+        if (saved) Celebrate({ name: q.name, xp: total(next) - total(d) });
+      },
+      false,
+      "finish:" + session,
+    );
   }
   async function saveDraftForm() {
     if (mediaProblems.current > 0)
       return tell("Vérifie les photos non ajoutées avant d’enregistrer.");
-    while (lock.current)
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    await run(async () => {
-      const current = dataRef.current,
-        form = formRef.current;
-      const id = draftKey.current ?? form.v?.id ?? form.q.id;
-      await commit(
-        {
-          ...current,
-          drafts: [
-            ...current.drafts.filter((x) => x.id !== id),
-            { id, quest: form.q, visit: form.v },
-          ],
-        },
-        blobs.current,
-      );
-      dirty.current = false;
+    if (mediaTask.current) await mediaTask.current;
+    dirty.current = true;
+    if ((await flushDraft()) && !dirty.current) {
       tell("Brouillon enregistré");
-      go("Quêtes");
-    });
+      await go("Quêtes");
+    }
   }
   const FormIcon = icons[q.c];
   const known = d.quests.some((x) => x.id === q.id);
@@ -695,10 +758,12 @@ function App({ start }: { start: Data }) {
           <aside>
             Nouvelle version prête
             <button
-              onClick={() => {
-                requestedUpdate.current = true;
-                readyUpdate.waiting?.postMessage({ type: "ACTIVATE_UPDATE" });
-              }}
+              onClick={() =>
+                run(async () => {
+                  requestedUpdate.current = true;
+                  readyUpdate.waiting?.postMessage({ type: "ACTIVATE_UPDATE" });
+                })
+              }
             >
               Mettre à jour
             </button>
@@ -730,11 +795,15 @@ function App({ start }: { start: Data }) {
             open={open}
             realize={(x) => edit(x, moment(x, vs(x)))}
             bookmark={(x) =>
-              run(() => commit({ ...d, stars: toggle(d.stars, x.id) }))
+              mutateMemories((d) => ({ ...d, stars: toggle(d.stars, x.id) }))
             }
             add={() => go("Ajouter")}
-            commit={(next) => run(() => commit(next))}
+            commit={mutateMemories}
             resume={(x) => {
+              formSession.current++;
+              formRevision.current = 0;
+              dirty.current = false;
+              DraftStatus("Brouillon enregistré sur cet appareil");
               draftKey.current = x.id;
               Qset(x.quest);
               Vset(x.visit);
@@ -831,12 +900,10 @@ function App({ start }: { start: Data }) {
                         confirm(
                           "Supprimer ce souvenir et recalculer les XP ?",
                         ) &&
-                        run(() =>
-                          commit({
-                            ...d,
-                            visits: d.visits.filter((y) => y.id !== w.id),
-                          }),
-                        )
+                        mutateMemories((d) => ({
+                          ...d,
+                          visits: d.visits.filter((y) => y.id !== w.id),
+                        }))
                       }
                     >
                       Supprimer
@@ -849,10 +916,14 @@ function App({ start }: { start: Data }) {
               d={d}
               q={q}
               onSave={(next) =>
-                featureCommit({
+                featureCommit((d) => ({
                   ...d,
-                  quests: d.quests.map((x) => (x.id === q.id ? next : x)),
-                })
+                  quests: d.quests.map((x) =>
+                    x.id === q.id
+                      ? { ...x, tags: next.tags, friend: next.friend }
+                      : x,
+                  ),
+                }))
               }
             />
             <label className="panel photo-drop">
@@ -866,6 +937,7 @@ function App({ start }: { start: Data }) {
                   e.target.value = "";
                   if (file)
                     run(async () => {
+                      const d = dataRef.current;
                       const id = uid(),
                         blob = await resize(file);
                       await commit(
@@ -892,14 +964,12 @@ function App({ start }: { start: Data }) {
               value={q.cover}
               Photo={Photo}
               onChange={(cover) =>
-                run(() =>
-                  commit({
-                    ...d,
-                    quests: d.quests.map((x) =>
-                      x.id === q.id ? { ...x, cover } : x,
-                    ),
-                  }),
-                )
+                mutateMemories((d) => ({
+                  ...d,
+                  quests: d.quests.map((x) =>
+                    x.id === q.id ? { ...x, cover } : x,
+                  ),
+                }))
               }
             />
             {!q.mergedInto && q.deletedAt === undefined && (
@@ -919,7 +989,7 @@ function App({ start }: { start: Data }) {
                       "Déplacer la quête et ses souvenirs dans la corbeille ? Les photos et brouillons seront conservés.",
                     ) &&
                     run(async () => {
-                      await commit(trashQuest(d, q.id));
+                      await commit(trashQuest(dataRef.current, q.id));
                       go("Quêtes");
                     })
                   }
@@ -933,6 +1003,7 @@ function App({ start }: { start: Data }) {
                   className="back"
                   onClick={() =>
                     run(async () => {
+                      const d = dataRef.current;
                       await commit({ ...d, hidden: toggle(d.hidden, q.id) });
                       go("Quêtes");
                     })
@@ -949,8 +1020,9 @@ function App({ start }: { start: Data }) {
             d={d}
             q={q}
             v={v}
-            Qset={Qset}
-            Vset={Vset}
+            Qset={changeQuest}
+            Vset={changeVisit}
+            draftStatus={draftStatus}
             run={importPhotos}
             saveForm={saveForm}
             saveDraft={saveDraftForm}
@@ -1038,7 +1110,7 @@ function App({ start }: { start: Data }) {
             <MergeRecovery d={d} commit={featureCommit} />
             <StorageAndTrash
               d={d}
-              commit={(next) => run(() => commit(next))}
+              commit={mutateMemories}
               advanced={
                 <section>
                   <h2>Application</h2>
@@ -1052,9 +1124,11 @@ function App({ start }: { start: Data }) {
                     className="back"
                     onClick={() =>
                       run(async () => {
+                        const d = dataRef.current;
                         let next = await update(d);
                         if (next === d) return tell("Catalogue à jour");
                         await persist(d, next);
+                        dataRef.current = next;
                         set(next);
                         tell("Catalogue v" + next.version);
                       })
@@ -1065,7 +1139,9 @@ function App({ start }: { start: Data }) {
                   {d.hidden.length > 0 && (
                     <button
                       className="back"
-                      onClick={() => run(() => commit({ ...d, hidden: [] }))}
+                      onClick={() =>
+                        mutateMemories((d) => ({ ...d, hidden: [] }))
+                      }
                     >
                       Réafficher les suggestions masquées ({d.hidden.length})
                     </button>

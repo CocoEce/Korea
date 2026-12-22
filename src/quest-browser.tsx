@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { cats, costs, type Data, type Q } from "./model";
 import { GAME } from "./game-config";
+import type { MutateData } from "./data-mutation";
 import { BottomSheet } from "./bottom-sheet";
 import { LocalImage } from "./local-image";
 import { allTags } from "./search";
@@ -39,7 +40,7 @@ export function QuestBrowser({
   bookmark: (q: Q) => void;
   add: () => void;
   resume: (draft: Data["drafts"][number]) => void;
-  commit: (d: Data) => Promise<void>;
+  commit: MutateData;
 }) {
   const [panel, P] = useState<"filters" | "drafts" | "hidden" | null>(null);
   const [discard, D] = useState("");
@@ -392,10 +393,10 @@ export function QuestBrowser({
                         <button
                           className="danger-button"
                           onClick={async () => {
-                            await commit({
+                            await commit((d) => ({
                               ...d,
                               drafts: d.drafts.filter((y) => y.id !== x.id),
-                            });
+                            }));
                             D("");
                           }}
                         >
@@ -430,10 +431,10 @@ export function QuestBrowser({
                   <button
                     className="soft-button"
                     onClick={() =>
-                      commit({
+                      commit((d) => ({
                         ...d,
                         hidden: d.hidden.filter((id) => id !== q.id),
-                      })
+                      }))
                     }
                     aria-label={`Réafficher ${q.name}`}
                   >

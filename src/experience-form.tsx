@@ -33,6 +33,7 @@ export function ExperienceForm({
   onMediaProblems,
   busy,
   dirty,
+  draftStatus,
   blobs,
   Photo,
 }: {
@@ -47,6 +48,7 @@ export function ExperienceForm({
   onMediaProblems: (n: number) => void;
   busy: boolean;
   dirty: RefObject<boolean>;
+  draftStatus: string;
   blobs: RefObject<Map<string, Blob>>;
   Photo: ComponentType<{ id: string; file?: Blob }>;
 }) {
@@ -414,11 +416,12 @@ export function ExperienceForm({
           </button>
         </div>
         <small className="draft-status" role="status">
-          {dirty.current
-            ? "Sauvegarde du brouillon…"
-            : d.drafts.some((x) => x.id === (v?.id ?? q.id))
-              ? "Brouillon enregistré sur cet appareil"
-              : "Les détails sont facultatifs"}
+          {draftStatus ||
+            (dirty.current
+              ? "Sauvegarde du brouillon…"
+              : d.drafts.some((x) => x.id === (v?.id ?? q.id))
+                ? "Brouillon enregistré sur cet appareil"
+                : "Les détails sont facultatifs")}
         </small>
       </div>
     </form>

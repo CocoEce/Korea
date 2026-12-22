@@ -3,13 +3,14 @@ import { type Data } from "./model";
 import { db, ids, image, images, type RecoveryPoint } from "./store";
 import { restoreVisit, restoreQuest } from "./lifecycle";
 import { purgeQuest, purgePlace } from "./entity-trash";
+import type { MutateData } from "./data-mutation";
 export function StorageAndTrash({
   d,
   commit,
   advanced,
 }: {
   d: Data;
-  commit: (d: Data) => Promise<void>;
+  commit: MutateData;
   advanced?: ReactNode;
 }) {
   const [usage, U] = useState<number | null>(null),
@@ -103,7 +104,9 @@ export function StorageAndTrash({
               {x.visit.day} · {x.visit.photos.length} photos
             </small>
             <div className="actions">
-              <button onClick={() => commit(restoreVisit(d, x.visit.id))}>
+              <button
+                onClick={() => commit((d) => restoreVisit(d, x.visit.id))}
+              >
                 Restaurer le souvenir
               </button>
               <button
@@ -112,10 +115,10 @@ export function StorageAndTrash({
                   confirm(
                     "Supprimer définitivement ce souvenir et ses photos ?",
                   ) &&
-                  commit({
+                  commit((d) => ({
                     ...d,
                     trash: d.trash.filter((y) => y.visit.id !== x.visit.id),
-                  })
+                  }))
                 }
               >
                 Supprimer définitivement
@@ -138,7 +141,7 @@ export function StorageAndTrash({
             <section key={q.id}>
               <b>{q.name}</b>
               <div className="actions">
-                <button onClick={() => commit(restoreQuest(d, q.id))}>
+                <button onClick={() => commit((d) => restoreQuest(d, q.id))}>
                   Restaurer la quête et ses souvenirs
                 </button>
                 <button
@@ -150,7 +153,7 @@ export function StorageAndTrash({
                       )
                     ) {
                       try {
-                        commit(purgeQuest(d, q.id));
+                        commit((d) => purgeQuest(d, q.id));
                       } catch (e) {
                         alert(e instanceof Error ? e.message : String(e));
                       }
@@ -170,12 +173,12 @@ export function StorageAndTrash({
               <div className="actions">
                 <button
                   onClick={() =>
-                    commit({
+                    commit((d) => ({
                       ...d,
                       places: d.places.map((x) =>
                         x.id === p.id ? { ...x, deletedAt: undefined } : x,
                       ),
-                    })
+                    }))
                   }
                 >
                   Restaurer le lieu
@@ -189,7 +192,7 @@ export function StorageAndTrash({
                       )
                     ) {
                       try {
-                        commit(purgePlace(d, p.id));
+                        commit((d) => purgePlace(d, p.id));
                       } catch (e) {
                         alert(e instanceof Error ? e.message : String(e));
                       }

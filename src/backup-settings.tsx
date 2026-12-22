@@ -32,8 +32,9 @@ export function BackupSettings({
         className="cta"
         onClick={() =>
           run(async () => {
-            const result = await download(d);
-            await commit(exportRecord(d, "complete", result));
+            const current = getCurrent?.() ?? d;
+            const result = await download(current);
+            await commit(exportRecord(current, "complete", result));
           })
         }
       >
@@ -43,8 +44,9 @@ export function BackupSettings({
         className="soft-button"
         onClick={() =>
           run(async () => {
-            const result = await exportParts(d);
-            await commit(exportRecord(d, "parts", result));
+            const current = getCurrent?.() ?? d;
+            const result = await exportParts(current);
+            await commit(exportRecord(current, "parts", result));
           })
         }
       >
@@ -58,8 +60,9 @@ export function BackupSettings({
         className="soft-button"
         onClick={() =>
           run(async () => {
-            const result = await exportReadable(d);
-            await commit(exportRecord(d, "readable", result));
+            const current = getCurrent?.() ?? d;
+            const result = await exportReadable(current);
+            await commit(exportRecord(current, "readable", result));
           })
         }
       >
@@ -81,7 +84,12 @@ export function BackupSettings({
           </p>
         ))}
       </details>
-      <RecoveryPoints d={d} run={run} onRestore={onRestore} />
+      <RecoveryPoints
+        d={d}
+        run={run}
+        onRestore={onRestore}
+        getCurrent={getCurrent}
+      />
       <label className="panel">
         Restaurer un ou plusieurs ZIP
         <input

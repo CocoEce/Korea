@@ -5,6 +5,7 @@ import { cats, type Data } from "./model";
 import { BottomSheet } from "./bottom-sheet";
 import { LocalImage } from "./local-image";
 import { mergeTierProjection } from "./memory-view";
+import type { MutateData } from "./data-mutation";
 import {
   Soup,
   Landmark,
@@ -30,7 +31,7 @@ export function TierLists({
 }: {
   d: Data;
   cat: number;
-  commit: (d: Data) => void;
+  commit: MutateData;
   Photo: ComponentType<{ id: string; onOpen?: () => void }>;
   visibleIds?: ReadonlySet<string>;
   filtered?: boolean;
@@ -76,36 +77,51 @@ export function TierLists({
       }
     : undefined;
   const completed = d.quests.filter((q) => eligible.has(q.id));
-  function save(t: Tier) {
-    t = {
-      ...t,
-      items: mergeTierProjection(storedTier?.items ?? [], t.items, eligible),
-    };
-    commit({
-      ...d,
-      tiers: d.tiers.some((x) => x.id === t.id)
-        ? d.tiers.map((x) => (x.id === t.id ? t : x))
-        : [...d.tiers, t],
+  function save(change: (current: Tier) => Tier) {
+    if (!tier) return;
+    const id = tier.id;
+    commit((d) => {
+      const full = [
+        ...categoryTiers(d),
+        ...d.tiers.filter((t) => !isDefaultTier(t.id)),
+      ].find((t) => t.id === id);
+      if (!full) throw Error("Ce classement a été supprimé");
+      const edited = change({
+        ...full,
+        items: full.items.filter((x) => eligible.has(x.q)),
+      });
+      const t = {
+        ...edited,
+        items: mergeTierProjection(full.items, edited.items, eligible),
+      };
+      return {
+        ...d,
+        tiers: d.tiers.some((x) => x.id === id)
+          ? d.tiers.map((x) => (x.id === id ? t : x))
+          : [...d.tiers, t],
+      };
     });
   }
   function rank(q: string, rank: Rank) {
     if (tier)
-      save({
-        ...tier,
-        items: tier.items.map((x) => (x.q === q ? { ...x, rank } : x)),
-      });
+      save((t) => ({
+        ...t,
+        items: t.items.map((x) => (x.q === q ? { ...x, rank } : x)),
+      }));
   }
   function reorder(direction: number) {
     if (!tier) return;
-    const items = [...tier.items],
-      i = items.findIndex((x) => x.q === selected);
-    if (i < 0) return;
-    let j = i + direction;
-    while (j >= 0 && j < items.length && items[j].rank !== items[i].rank)
-      j += direction;
-    if (j < 0 || j >= items.length) return;
-    [items[i], items[j]] = [items[j], items[i]];
-    save({ ...tier, items });
+    save((t) => {
+      const items = [...t.items],
+        i = items.findIndex((x) => x.q === selected);
+      if (i < 0) return t;
+      let j = i + direction;
+      while (j >= 0 && j < items.length && items[j].rank !== items[i].rank)
+        j += direction;
+      if (j < 0 || j >= items.length) return t;
+      [items[i], items[j]] = [items[j], items[i]];
+      return { ...t, items };
+    });
   }
   const chosen = tier?.items.find((x) => x.q === selected),
     quest = d.quests.find((q) => q.id === selected);
@@ -228,16 +244,18 @@ export function TierLists({
                   className="cta"
                   disabled={!picked.length}
                   onClick={() => {
-                    save({
-                      ...tier,
+                    save((t) => ({
+                      ...t,
                       items: [
-                        ...tier.items,
-                        ...picked.map((q) => ({
-                          q,
-                          rank: "Non classé" as Rank,
-                        })),
+                        ...t.items,
+                        ...picked
+                          .filter((q) => !t.items.some((x) => x.q === q))
+                          .map((q) => ({
+                            q,
+                            rank: "Non classé" as Rank,
+                          })),
                       ],
-                    });
+                    }));
                     Adding(false);
                   }}
                 >
@@ -420,10 +438,10 @@ export function TierLists({
                   <button
                     className="danger-button"
                     onClick={() => {
-                      save({
-                        ...tier,
-                        items: tier.items.filter((x) => x.q !== quest.id),
-                      });
+                      save((t) => ({
+                        ...t,
+                        items: t.items.filter((x) => x.q !== quest.id),
+                      }));
                       S("");
                     }}
                   >
@@ -468,12 +486,12 @@ export function TierLists({
                   c: category,
                   items: [],
                 };
-                commit({ ...d, tiers: [...d.tiers, t] });
+                commit((d) => ({ ...d, tiers: [...d.tiers, t] }));
                 A(t.id);
                 Creating(false);
                 showBoard();
               } else if (tier) {
-                save({ ...tier, title: title.trim(), c: category });
+                save((t) => ({ ...t, title: title.trim(), c: category }));
                 E(false);
               }
             }}
@@ -576,10 +594,10 @@ export function TierLists({
                   <button
                     className="danger-button"
                     onClick={() => {
-                      commit({
+                      commit((d) => ({
                         ...d,
                         tiers: d.tiers.filter((t) => t.id !== tier.id),
-                      });
+                      }));
                       A("");
                       S("");
                       Delete(false);

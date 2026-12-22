@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { MutateData } from "./data-mutation";
 import { type Data, type Q, total } from "./model";
 import { mergeQuests, undoMerge } from "./quest-merge";
 export function QuestMerge({
@@ -9,7 +10,7 @@ export function QuestMerge({
 }: {
   d: Data;
   q: Q;
-  commit: (d: Data) => Promise<void>;
+  commit: MutateData;
   onDone: () => void;
 }) {
   const [target, T] = useState(""),
@@ -65,7 +66,7 @@ export function QuestMerge({
               className="soft-button"
               onClick={async () => {
                 try {
-                  await commit(mergeQuests(d, q.id, target));
+                  await commit((d) => mergeQuests(d, q.id, target));
                   onDone();
                 } catch (e) {
                   ErrorSet(String(e));
@@ -85,13 +86,7 @@ export function QuestMerge({
     </details>
   );
 }
-export function MergeRecovery({
-  d,
-  commit,
-}: {
-  d: Data;
-  commit: (d: Data) => Promise<void>;
-}) {
+export function MergeRecovery({ d, commit }: { d: Data; commit: MutateData }) {
   return (
     <details className="extra-details">
       <summary>Historique des fusions · {d.merges.length}</summary>
@@ -110,7 +105,7 @@ export function MergeRecovery({
               className="soft-button"
               onClick={async () => {
                 try {
-                  await commit(undoMerge(d, m.id));
+                  await commit((d) => undoMerge(d, m.id));
                 } catch {
                   alert(
                     "Récupération impossible. Les données actuelles sont conservées.",

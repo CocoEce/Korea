@@ -57,10 +57,12 @@ export function RecoveryPoints({
   d,
   run,
   onRestore,
+  getCurrent,
 }: {
   d: Data;
   run: (f: () => Promise<void>) => Promise<void>;
   onRestore: (d: Data) => void;
+  getCurrent?: () => Data;
 }) {
   const [points, P] = useState<RecoveryPoint[]>([]),
     [revision, R] = useState(0);
@@ -95,7 +97,11 @@ export function RecoveryPoints({
                     "Revenir à ce point ? L’état actuel sera conservé à sa place.",
                   )
                 )
-                  run(async () => onRestore(await recoverPoint(d, point.id)));
+                  run(async () =>
+                    onRestore(
+                      await recoverPoint(getCurrent?.() ?? d, point.id),
+                    ),
+                  );
               }}
             >
               Revenir à ce point
@@ -119,6 +125,7 @@ export function RecoveryPoints({
                   )
                 )
                   run(async () => {
+                    const latest = getCurrent?.() ?? d;
                     await db.transaction(
                       "rw",
                       app,
@@ -126,10 +133,10 @@ export function RecoveryPoints({
                       db.table("snapshots"),
                       async () => {
                         const current = await app.get("main");
-                        if (current?.revision !== d.revision)
+                        if (current?.revision !== latest.revision)
                           throw Error("Recharge avant de supprimer ce point");
                         await db.table("snapshots").delete(point.id);
-                        const keep = new Set(ids(d));
+                        const keep = new Set(ids(latest));
                         for (const p of await db
                           .table<RecoveryPoint>("snapshots")
                           .toArray())
