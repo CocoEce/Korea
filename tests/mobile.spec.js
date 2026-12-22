@@ -1,3 +1,4 @@
+import { setRating } from "./form-helpers.js";
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import { ZipWriter, Uint8ArrayWriter, TextReader } from "@zip.js/zip.js";
@@ -7,7 +8,21 @@ test.use({
     ? { executablePath: process.env.CHROME }
     : {},
 });
-const click = (p, t) => p.getByText(t, { exact: true }).first().click();
+const click = async (p, t) => {
+  if (t === "Ajouter")
+    return p.getByRole("button", { name: t, exact: true }).click();
+  if (t.startsWith("Brouillon ·"))
+    await p.getByRole("button", { name: /^Brouillons \(/ }).click();
+  if (
+    ["Gastronomie", "Culture", "Aventure", "Snack", "Vie locale"].includes(t) &&
+    (await p.locator(".quest-categories").isVisible())
+  )
+    return p
+      .locator(".quest-categories")
+      .getByRole("button", { name: t, exact: true })
+      .click();
+  return p.getByText(t, { exact: true }).first().click();
+};
 const save = (p) => p.locator("button.cta").click();
 async function create(p, name) {
   await click(p, "Ajouter");
@@ -34,11 +49,11 @@ test("Brouillon avec photos hors ligne, journal, top, répétition et ZIP", asyn
   await ready(p);
   await context.setOffline(true);
   await create(p, "Bibimbap test");
-  await p.getByLabel("Note sur").fill("15");
+  await setRating(p, 15);
   await p.getByText("Détails du souvenir", { exact: true }).click();
   await p.getByLabel("Souvenir ·").fill("Une belle soirée");
   await p
-    .locator("input[type=file]")
+    .locator("input[type=file]:not([capture])")
     .setInputFiles(["public/icon180.png", "public/icon192.png"]);
   await expect(
     p.getByText("Brouillon enregistré sur cet appareil"),
@@ -55,7 +70,7 @@ test("Brouillon avec photos hors ligne, journal, top, répétition et ZIP", asyn
   await click(p, "Journal");
   await click(p, "Voir la quête");
   await click(p, "Ajouter un souvenir");
-  await p.getByLabel("Note sur").fill("19");
+  await setRating(p, 19);
   await save(p);
   await expect(p.locator(".memory")).toHaveCount(2);
   await click(p, "Top");
@@ -75,7 +90,7 @@ test("Brouillon avec photos hors ligne, journal, top, répétition et ZIP", asyn
   const download = p.waitForEvent("download");
   await click(p, "Exporter ma sauvegarde");
   const path = await (await download).path();
-  await p.locator("input[type=file]").setInputFiles(path);
+  await p.locator("input[type=file]:not([capture])").setInputFiles(path);
   await click(p, "Souvenirs");
   await click(p, "Journal");
   await expect(p.locator(".memory")).toHaveCount(2);
@@ -85,13 +100,15 @@ test("Envies globales, formulaire obligatoire, classement indépendant", async (
   page: p,
 }) => {
   await ready(p);
-  await p.getByLabel("Mes envies", { exact: true }).first().click();
+  await p.locator(".quest-bookmark").first().click();
   await click(p, "Culture");
-  await p.getByLabel("Mes envies", { exact: true }).first().click();
+  await p.locator(".quest-bookmark").first().click();
   await click(p, "Mes envies");
   await expect(p.locator("article")).toHaveCount(2);
   await p.locator("article .tick").first().click();
-  await expect(p.getByText("Mon expérience", { exact: true })).toBeVisible();
+  await expect(
+    p.getByRole("heading", { name: "Mes photos", exact: true }),
+  ).toBeVisible();
   await save(p);
   await expect(p.locator(".memory")).toHaveCount(1);
   await click(p, "Tier lists");
@@ -118,7 +135,9 @@ test("Envies globales, formulaire obligatoire, classement indépendant", async (
   await makeTier("Mes lieux", "B");
   await click(p, "Quêtes");
   await create(p, "Brouillon exporté");
-  await p.locator("input[type=file]").setInputFiles("public/icon180.png");
+  await p
+    .locator("input[type=file]:not([capture])")
+    .setInputFiles("public/icon180.png");
   await expect(
     p.getByText("Brouillon enregistré sur cet appareil"),
   ).toBeVisible();
@@ -126,7 +145,7 @@ test("Envies globales, formulaire obligatoire, classement indépendant", async (
   const downloaded = p.waitForEvent("download");
   await click(p, "Exporter ma sauvegarde");
   const archive = await (await downloaded).path();
-  await p.locator("input[type=file]").setInputFiles(archive);
+  await p.locator("input[type=file]:not([capture])").setInputFiles(archive);
   await click(p, "Quêtes");
   await click(p, "Brouillon · Brouillon exporté");
   await expect(p.locator(".photos .thumbPhoto")).toHaveCount(1);
@@ -181,7 +200,7 @@ test("Ancienne sauvegarde, 320 px et sous-chemin hors ligne", async ({
     useWebWorkers: false,
   });
   await z.add("gnouf.json", new TextReader(JSON.stringify(old)));
-  await p.locator("input[type=file]").setInputFiles({
+  await p.locator("input[type=file]:not([capture])").setInputFiles({
     name: "old.zip",
     mimeType: "application/zip",
     buffer: Buffer.from(await z.close()),
@@ -255,7 +274,7 @@ test("Migration IndexedDB v1 avec photo, puis enrichissement sans doublon", asyn
   await expect(p.locator(".memory")).toHaveCount(1);
   await expect(p.locator(".memory img")).toBeVisible();
   await click(p, "Modifier");
-  await p.getByLabel("Note sur").fill("0");
+  await setRating(p, 0);
   await save(p);
   await click(p, "Profil");
   await expect(p.getByText("60 XP", { exact: true })).toBeVisible();
@@ -269,7 +288,7 @@ test("ZIP invalide conserve les souvenirs", async ({ page: p }) => {
   await save(p);
   await p.locator(".gear").click();
   const rejected = p.waitForEvent("dialog");
-  await p.locator("input[type=file]").setInputFiles({
+  await p.locator("input[type=file]:not([capture])").setInputFiles({
     name: "invalid.zip",
     mimeType: "application/zip",
     buffer: Buffer.from("invalide"),
@@ -317,7 +336,7 @@ test("Tier lists : classement tactile, ordre dans un rang, renommage et suppress
     useWebWorkers: false,
   });
   await z.add("gnouf.json", new TextReader(JSON.stringify(data)));
-  await p.locator("input[type=file]").setInputFiles({
+  await p.locator("input[type=file]:not([capture])").setInputFiles({
     name: "tiers.zip",
     mimeType: "application/zip",
     buffer: Buffer.from(await z.close()),
@@ -429,21 +448,23 @@ test("Formulaire : photos et validation visibles, saisie sans perte de focus", a
 }, info) => {
   await ready(p);
   await p.locator("article .tick").first().click();
-  await expect(p.getByText("Ajouter mes photos · +30 %")).toBeVisible();
+  await expect(
+    p.getByRole("button", { name: "Prendre une photo", exact: true }),
+  ).toBeVisible();
   const note = p.getByLabel("Note sur");
-  await note.fill("18");
+  await setRating(p, 18);
   await expect(
     p.getByText("Brouillon enregistré sur cet appareil"),
   ).toBeVisible();
   await expect(note).toBeFocused();
   await expect(
-    p.getByRole("button", { name: /Enregistrer et terminer/ }),
+    p.getByRole("button", { name: /Terminer l’expérience/ }),
   ).toBeInViewport();
   await p.screenshot({
     path: info.outputPath("experience.png"),
     fullPage: true,
   });
-  await p.getByRole("button", { name: /Enregistrer et terminer/ }).click();
+  await p.getByRole("button", { name: /Terminer l’expérience/ }).click();
   await expect(p.getByText("Souvenir enregistré !")).toBeVisible();
   await expect(p.locator(".memory")).toHaveCount(1);
 });

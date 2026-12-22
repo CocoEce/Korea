@@ -29,6 +29,7 @@ export const Quest = z.object({
   ko: z.string().optional(),
   price: z.string().optional(),
   mine: z.boolean().optional(),
+  addedAt: z.int().nonnegative().optional(),
   archived: z.boolean().optional(),
   deletedAt: z.number().nonnegative().optional(),
   deletedVisits: z.array(id).optional(),
@@ -350,11 +351,12 @@ export function merge(d: Data, c: z.infer<typeof Catalog>): Data {
         "lng",
         "friend",
         "customized",
+        "addedAt",
         "deletedAt",
         "deletedVisits",
         "purged",
         ...(d.quests.find((x) => x.id === q.id)?.customized
-          ? ["hint", "city", "country", "link"]
+          ? ["hint", "city", "country", "link", "d"]
           : []),
       ]
         .filter(

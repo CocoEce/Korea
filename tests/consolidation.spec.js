@@ -1,10 +1,14 @@
+import { setRating } from "./form-helpers.js";
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import { ZipReader, Uint8ArrayReader, TextWriter } from "@zip.js/zip.js";
 test.use({ viewport: { width: 390, height: 844 } });
 const nav = (p, name) =>
   p.locator("nav").getByRole("button", { name, exact: true }).click();
-const text = (p, name) => p.getByText(name, { exact: true }).first().click();
+const text = (p, name) =>
+  name === "Ajouter"
+    ? p.getByRole("button", { name, exact: true }).click()
+    : p.getByText(name, { exact: true }).first().click();
 async function boot(p, url = "http://127.0.0.1:4175/") {
   p.__dialogs = [];
   p.on("dialog", (d) => {
@@ -70,7 +74,7 @@ test("Carte : relations, notes indépendantes et découverte manuelle créditée
   let d = await state(p);
   expect(d.places.every((p) => p.discoveredAt === undefined)).toBeTruthy();
   await personal(p, "Souvenir du café", async (f) => {
-    await f.getByLabel(/Note sur 20/).fill("0");
+    await setRating(f, 0);
     await f.getByText("Détails du souvenir", { exact: true }).click();
     await f
       .getByLabel(/^Adresse associée/)
@@ -114,7 +118,7 @@ test("Carte : relations, notes indépendantes et découverte manuelle créditée
   const file = await (await downloaded).path();
   await expect.poll(async () => (await state(p)).exports.length).toBe(1);
   await expect(p.locator("fieldset")).toBeEnabled();
-  await p.locator("input[type=file]").setInputFiles(file);
+  await p.locator("input[type=file]:not([capture])").setInputFiles(file);
   await expect
     .poll(async () =>
       (await state(p)).geoEvents.some((e) => e.action === "restoration")
@@ -184,7 +188,9 @@ test("Recherche globale, tags, couvertures, export PNG et carnet lisible", async
 }, info) => {
   await boot(p);
   await personal(p, "SÉOUL café", async (f) => {
-    await f.locator("input[type=file]").setInputFiles("public/icon180.png");
+    await f
+      .locator("input[type=file]:not([capture])")
+      .setInputFiles("public/icon180.png");
     await expect(
       p.getByText("Brouillon enregistré sur cet appareil"),
     ).toBeVisible();
@@ -364,11 +370,11 @@ test("Les coups de cœur réalisés restent séparés des envies et filtrent le 
 }) => {
   await boot(p);
   await personal(p, "Premier coup de cœur fictif", async (f) => {
-    await f.getByLabel(/Note sur 20/).fill("0");
+    await setRating(f, 0);
   });
   await p.getByRole("button", { name: "Coup de cœur", exact: true }).click();
   await personal(p, "Deuxième découverte fictive", async (f) => {
-    await f.getByLabel(/Note sur 20/).fill("20");
+    await setRating(f, 20);
   });
   await p
     .getByRole("button", { name: "Filtrer les souvenirs", exact: true })

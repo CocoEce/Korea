@@ -1,12 +1,10 @@
+import { QuestBrowser } from "./quest-browser";
+import { initialQuestView } from "./quest-view";
+import { effectiveVisit, difficultyLocked } from "./experience-preview";
 import { ImmersiveProfile } from "./immersive-profile";
 import { createRoot } from "react-dom/client";
 import { useState as state, useEffect, useLayoutEffect, useRef } from "react";
 import {
-  Search,
-  X,
-  Settings,
-  UserRound,
-  ListChecks,
   Plus,
   Soup,
   Landmark,
@@ -14,25 +12,18 @@ import {
   Store,
   Ticket,
   Check,
-  Star,
+  Bookmark,
   Camera,
   Footprints,
   Trophy,
   Compass,
   ArrowLeft,
-  MapPin,
-  ImagePlus,
-  Trash2,
   ChevronRight,
-  Heart,
-  Gift,
   Utensils,
   Flag,
 } from "lucide-react";
 import { motion } from "motion/react";
 import {
-  validationBase,
-  visitXP,
   cats,
   ledger,
   merge,
@@ -48,15 +39,15 @@ import {
 import { load, update, persist, image, resize } from "./store";
 import "./style.css";
 import "./profile.css";
+import "./quests.css";
 import { cleanCovers } from "./media-refs";
 import { QuestOrganization } from "./quest-organization";
 import { GAME } from "./game-config";
 import { MapView } from "./map-view";
-import { LocalImage } from "./local-image";
 import { GlobalSearch } from "./global-search";
 import { CoverPicker } from "./metadata";
 import { QuestMerge, MergeRecovery } from "./merge-ui";
-import { fold, allTags } from "./search";
+
 import { ExperienceForm } from "./experience-form";
 import { Navigation } from "./navigation";
 import { trashQuest, moveToTrash, recordTransition } from "./lifecycle";
@@ -77,7 +68,7 @@ const empty = (c: number): Q => ({
   id: "me-" + uid(),
   mine: true,
   c,
-  d: 1,
+  d: GAME.defaultDifficulty,
   name: "",
   city: "",
   country: "Corée du Sud",
@@ -192,21 +183,16 @@ function App({ start }: { start: Data }) {
     null,
   );
   const requestedUpdate = useRef(false);
-  const [questTag, QT] = state("");
+  const [questView, SetQuestView] = state(initialQuestView);
+  const c = questView.category;
+  const C = (category: number) => SetQuestView((s) => ({ ...s, category }));
+  const F = (mode: 0 | 1) => SetQuestView((s) => ({ ...s, mode }));
   const [memoriesVisited, SeenMemories] = state(false);
-  const [questSearch, QS] = state(false);
-  const [recent, Recent] = state<Q | null>(null);
   const [celebration, Celebrate] = state<{ name: string; xp: number } | null>(
     null,
   );
   const [d, set] = state(start),
     [tab, T] = state("Profil"),
-    [c, C] = state(0),
-    [filter, F] = state(0),
-    [envyCat, EC] = state(-1),
-    [query, S] = state(""),
-    [city, Y] = state(""),
-    [dif, D] = state(""),
     [q, Qset] = state(empty(0)),
     [v, Vset] = state<V | null>(null),
     [busy, B] = state(false),
@@ -222,6 +208,8 @@ function App({ start }: { start: Data }) {
     timer.current = window.setTimeout(() => M(""), 3000);
   }
   const dirty = useRef(false);
+  const mediaProblems = useRef(0);
+  const photoImporting = useRef(false);
   const draftKey = useRef<string | null>(null);
   const dataRef = useRef(d);
   dataRef.current = d;
@@ -230,7 +218,11 @@ function App({ start }: { start: Data }) {
   const [pending, Pending] = state<Data | null>(null);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (dirty.current) {
+      if (
+        dirty.current ||
+        mediaProblems.current > 0 ||
+        photoImporting.current
+      ) {
         e.preventDefault();
         e.returnValue = true;
       }
@@ -273,6 +265,10 @@ function App({ start }: { start: Data }) {
   }, [q, v, tab]);
   const scrollPositions = useRef<Record<string, number>>({});
   async function go(t: string) {
+    if (tab === "Édition" && mediaProblems.current > 0) {
+      tell("Vérifie les photos non ajoutées avant de quitter.");
+      return;
+    }
     if (tab === "Édition" && dirty.current) {
       while (lock.current)
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -301,7 +297,6 @@ function App({ start }: { start: Data }) {
     if (t === tab) return;
     scrollPositions.current[tab] = window.scrollY;
     if (t === "Souvenirs") SeenMemories(true);
-    Recent(null);
     T(t);
   }
   useLayoutEffect(() => {
@@ -321,6 +316,20 @@ function App({ start }: { start: Data }) {
     } finally {
       if (!quiet) B(false);
       lock.current = false;
+    }
+  }
+  async function importPhotos(work: () => Promise<void>) {
+    // Quiet autosave keeps controls enabled. Queue a photo selection behind its
+    // transaction rather than dropping it through run()'s duplicate-call guard.
+    photoImporting.current = true;
+    B(true);
+    try {
+      while (lock.current)
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      await run(work);
+    } finally {
+      photoImporting.current = false;
+      B(false);
     }
   }
   async function commit(
@@ -485,42 +494,27 @@ function App({ start }: { start: Data }) {
     [Ticket, "Vie locale", count(4), GAME.trophies.category, "sorties vécues"],
     [Trophy, "Sommet", lvl, GAME.trophies.level, "niveaux atteints"],
   ];
-  const items = d.quests.filter((x) => (filter === 1 ? true : x.c === c)),
-    cities = [...new Set(items.map((x) => x.city).filter(Boolean))];
-  const matches = items.filter(
-    (x) =>
-      !d.hidden.includes(x.id) &&
-      !everDone(x) &&
-      !x.archived &&
-      x.deletedAt === undefined &&
-      (filter !== 1 ||
-        (d.stars.includes(x.id) && (envyCat < 0 || x.c === envyCat))) &&
-      (!city || x.city === city) &&
-      (!dif || +dif === x.d) &&
-      (!questTag || (x.tags ?? []).includes(questTag)) &&
-      fold(
-        [
-          x.name,
-          x.hint,
-          x.friend,
-          x.ko,
-          x.city,
-          x.country,
-          ...(x.tags ?? []),
-        ].join(" "),
-      ).includes(fold(query)),
-  );
   function clear() {
-    S("");
-    Y("");
-    D("");
-    QT("");
+    SetQuestView((s) => ({
+      ...s,
+      query: "",
+      city: "",
+      difficulty: "",
+      tag: "",
+    }));
   }
   function open(x: Q) {
+    if (mediaProblems.current > 0)
+      return tell("Vérifie les photos non ajoutées avant de quitter.");
     Qset(x);
     go("Fiche");
   }
   async function edit(x: Q, w: V | null) {
+    if (mediaProblems.current > 0)
+      return tell("Vérifie les photos non ajoutées avant de quitter.");
+    Reward(0);
+    M("");
+    clearTimeout(timer.current);
     if (tab === "Édition" && dirty.current) await go("Souvenirs");
     blobs.current.clear();
     Qset(x);
@@ -552,47 +546,48 @@ function App({ start }: { start: Data }) {
           run(() => commit({ ...d, stars: toggle(d.stars, x.id) }))
         }
       >
-        <Star size={18} />
+        <Bookmark size={18} />
       </button>
     );
   }
   async function saveForm() {
+    if (mediaProblems.current > 0)
+      return tell("Vérifie les photos non ajoutées avant de terminer.");
     while (lock.current)
       await new Promise((resolve) => setTimeout(resolve, 20));
     const d = dataRef.current;
     run(async () => {
       if (!q.name.trim()) return tell("Indique un nom");
       if (v && (!v.day || v.day > today())) return tell("Vérifie la date");
-      if (v && !d.visits.some((w) => w.id === v.id)) {
-        v.time = Date.now();
-        v.base = validationBase(d, q);
-      }
+      const saved = v ? effectiveVisit(d, q, v, Date.now()) : null;
       const exists = d.quests.some((x) => x.id === q.id);
-      if (v && !d.visits.some((w) => w.id === v.id))
-        v.ordinal = (d.counters[q.id] ?? 0) + 1;
       const next = {
         ...d,
-        bases: v ? { ...d.bases, [q.id]: v.base } : d.bases,
-        counters: v
+        bases: saved ? { ...d.bases, [q.id]: saved.base } : d.bases,
+        counters: saved
           ? {
               ...d.counters,
-              [q.id]: Math.max(d.counters[q.id] ?? 0, v.ordinal ?? 0),
+              [q.id]: Math.max(d.counters[q.id] ?? 0, saved.ordinal ?? 0),
             }
           : d.counters,
-        stars: v ? d.stars.filter((id) => id !== q.id) : d.stars,
+        stars: saved ? d.stars.filter((id) => id !== q.id) : d.stars,
         drafts: d.drafts.filter(
-          (x) => x.id !== (draftKey.current ?? v?.id ?? q.id),
+          (x) => x.id !== (draftKey.current ?? saved?.id ?? q.id),
         ),
         quests: exists
           ? d.quests.map((x) =>
-              x.id === q.id && !v
-                ? { ...q, customized: !q.mine || q.customized }
-                : x,
+              x.id !== q.id
+                ? x
+                : !saved
+                  ? { ...q, customized: !q.mine || q.customized }
+                  : !difficultyLocked(d, q)
+                    ? { ...x, d: q.d, customized: !x.mine || x.customized }
+                    : x,
             )
-          : [q, ...d.quests],
-        visits: !v
+          : [{ ...q, addedAt: q.addedAt ?? Date.now() }, ...d.quests],
+        visits: !saved
           ? d.visits
-          : [...d.visits.filter((x) => x.id !== v.id), v].sort(
+          : [...d.visits.filter((x) => x.id !== saved.id), saved].sort(
               (a, b) => a.time - b.time,
             ),
       };
@@ -602,8 +597,32 @@ function App({ start }: { start: Data }) {
       F(0);
       dirty.current = false;
       draftKey.current = null;
-      go(v ? "Souvenirs" : "Quêtes");
-      if (v) Celebrate({ name: q.name, xp: total(next) - total(d) });
+      go(saved ? "Souvenirs" : "Quêtes");
+      if (saved) Celebrate({ name: q.name, xp: total(next) - total(d) });
+    });
+  }
+  async function saveDraftForm() {
+    if (mediaProblems.current > 0)
+      return tell("Vérifie les photos non ajoutées avant d’enregistrer.");
+    while (lock.current)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    await run(async () => {
+      const current = dataRef.current,
+        form = formRef.current;
+      const id = draftKey.current ?? form.v?.id ?? form.q.id;
+      await commit(
+        {
+          ...current,
+          drafts: [
+            ...current.drafts.filter((x) => x.id !== id),
+            { id, quest: form.q, visit: form.v },
+          ],
+        },
+        blobs.current,
+      );
+      dirty.current = false;
+      tell("Brouillon enregistré");
+      go("Quêtes");
     });
   }
   const FormIcon = icons[q.c];
@@ -615,7 +634,17 @@ function App({ start }: { start: Data }) {
   ));
   const back = () => go(tab === "Édition" && known ? "Fiche" : "Quêtes");
   return (
-    <main className={tab === "Profil" ? "profile-page" : undefined}>
+    <main
+      className={
+        tab === "Profil"
+          ? "profile-page"
+          : tab === "Quêtes"
+            ? "quest-page"
+            : tab === "Édition"
+              ? "experience-page"
+              : undefined
+      }
+    >
       <fieldset disabled={busy}>
         <Navigation tab={tab} onNavigate={go} />
         <GlobalSearch
@@ -662,243 +691,25 @@ function App({ start }: { start: Data }) {
         {tab === "Profil" && (
           <ImmersiveProfile d={d} level={lvl} badges={badges} />
         )}
-        {tab === "Quêtes" && d.drafts.length > 0 && (
-          <section>
-            <h2>Brouillons</h2>
-            {d.drafts
-              .filter(
-                (x) => !d.quests.find((q) => q.id === x.quest.id)?.deletedAt,
-              )
-              .map((x) => (
-                <div className="actions" key={x.id}>
-                  <button
-                    onClick={() => {
-                      draftKey.current = x.id;
-                      Qset(x.quest);
-                      Vset(x.visit);
-                      go("Édition");
-                    }}
-                  >
-                    Brouillon · {x.quest.name || "Nouvelle quête"}
-                  </button>
-                  <button
-                    onClick={() =>
-                      confirm("Supprimer ce brouillon ?") &&
-                      run(() =>
-                        commit({
-                          ...d,
-                          drafts: d.drafts.filter((y) => y.id !== x.id),
-                        }),
-                      )
-                    }
-                  >
-                    Supprimer
-                  </button>
-                </div>
-              ))}
-          </section>
-        )}
         {tab === "Quêtes" && (
-          <>
-            <div className="tabs">
-              {cats.map((s, i) => {
-                const Icon = icons[i];
-                return (
-                  <button
-                    key={i}
-                    className={c === i ? "on" : ""}
-                    onClick={() => {
-                      Recent(null);
-                      C(i);
-                      if (filter === 1) EC(i);
-                      clear();
-                    }}
-                  >
-                    <Icon />
-                    {s}
-                  </button>
-                );
-              })}
-              <button className="add" onClick={() => go("Ajouter")}>
-                <Plus />
-                Ajouter
-              </button>
-            </div>
-            <div className="title">
-              <h1>{filter === 1 ? "Mes envies" : cats[c]}</h1>
-              <div className="compact-tools">
-                <button
-                  aria-label="Rechercher les quêtes"
-                  aria-expanded={questSearch}
-                  aria-controls="quest-search"
-                  className={
-                    query || city || dif || questTag ? "active-tool" : ""
-                  }
-                  onClick={() => QS(!questSearch)}
-                >
-                  <Search />
-                  {(query || city || dif || questTag) && <i />}
-                </button>
-              </div>
-            </div>
-            <div className="filters">
-              {["À découvrir", "Mes envies"].map((s, i) => (
-                <button
-                  key={i}
-                  className={filter === i ? "on" : ""}
-                  onClick={() => F(i)}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-            {filter === 1 && (
-              <label>
-                Catégorie des envies
-                <select value={envyCat} onChange={(e) => EC(+e.target.value)}>
-                  <option value={-1}>Toutes les catégories</option>
-                  {categoryNames}
-                </select>
-              </label>
-            )}
-            {questSearch && (
-              <div className="search compact-panel" id="quest-search">
-                <input
-                  type="search"
-                  autoFocus
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape" || e.key === "Enter") {
-                      QS(false);
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  aria-label="Rechercher"
-                  placeholder="Rechercher"
-                  value={query}
-                  onChange={(e) => S(e.target.value)}
-                />
-                <select
-                  aria-label="Ville"
-                  value={city}
-                  onChange={(e) => Y(e.target.value)}
-                >
-                  <option value="">Ville</option>
-                  {cities.map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Difficulté"
-                  value={dif}
-                  onChange={(e) => D(e.target.value)}
-                >
-                  <option value="">Difficulté</option>
-                  {names.map((x, j) => (
-                    <option value={j} key={x}>
-                      {x}
-                    </option>
-                  ))}
-                </select>
-                <label>
-                  Tag des quêtes
-                  <select value={questTag} onChange={(e) => QT(e.target.value)}>
-                    <option value="">Tous les tags</option>
-                    {allTags(d).map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            )}
-            {(query || city || dif) && (
-              <div className="active-filters">
-                <button
-                  aria-label="Effacer les filtres des quêtes"
-                  onClick={clear}
-                >
-                  {[query, city, questTag, dif ? names[+dif] : ""]
-                    .filter(Boolean)
-                    .join(" · ")}{" "}
-                  <X />
-                </button>
-              </div>
-            )}
-            {recent && recent.c === c && vs(recent).length > 0 && (
-              <div className="actions">
-                <button onClick={() => edit(recent, vs(recent)[0])}>
-                  Compléter le souvenir
-                </button>
-                <button
-                  onClick={() =>
-                    run(async () => {
-                      await commit({
-                        ...d,
-                        visits: d.visits.filter((y) => y.q !== recent.id),
-                      });
-                      Recent(null);
-                    })
-                  }
-                >
-                  Annuler
-                </button>
-              </div>
-            )}
-            {!matches.length && <p>Aucun résultat dans cette sélection.</p>}
-            <div className={c === 3 ? "shelf" : ""}>
-              {matches.map((x) => {
-                const visits = vs(x),
-                  ii = parseInt(x.id.slice(3)),
-                  Icon = icons[x.c];
-                return (
-                  <article key={x.id}>
-                    <button className="entry" onClick={() => open(x)}>
-                      {x.cover ? (
-                        <LocalImage id={x.cover} />
-                      ) : x.c === 3 ? (
-                        <span className={"pack p" + ii}>
-                          {["MILK", "TUNA", "HONEY", "SHIN", "", "MELON"][
-                            ii - 30
-                          ] || "SNACK"}
-                        </span>
-                      ) : (
-                        <span className={"thumb c" + x.c}>
-                          <Icon />
-                        </span>
-                      )}
-                      <span>
-                        <b>{x.name}</b>
-                        {d.drafts.some((y) => y.quest.id === x.id) && (
-                          <small>Brouillon</small>
-                        )}
-                        <small>
-                          {[x.friend, x.hint || x.city]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
-                        <em>
-                          {visits.length
-                            ? visits.length +
-                              " souvenir(s) · " +
-                              xp(visits) +
-                              " XP"
-                            : "+" + costs[x.d] + " XP"}
-                        </em>
-                      </span>
-                    </button>
-                    {star(x)}
-                    <button
-                      className="tick"
-                      aria-label={"Réaliser " + x.name}
-                      onClick={() => edit(x, moment(x, visits))}
-                    >
-                      <Plus />
-                      <span>Réaliser</span>
-                    </button>
-                  </article>
-                );
-              })}
-            </div>
-          </>
+          <QuestBrowser
+            d={d}
+            view={questView}
+            change={SetQuestView}
+            open={open}
+            realize={(x) => edit(x, moment(x, vs(x)))}
+            bookmark={(x) =>
+              run(() => commit({ ...d, stars: toggle(d.stars, x.id) }))
+            }
+            add={() => go("Ajouter")}
+            commit={(next) => run(() => commit(next))}
+            resume={(x) => {
+              draftKey.current = x.id;
+              Qset(x.quest);
+              Vset(x.visit);
+              go("Édition");
+            }}
+          />
         )}
         {["Fiche", "Édition", "Ajouter"].includes(tab) && (
           <button className="back" onClick={back}>
@@ -1109,8 +920,12 @@ function App({ start }: { start: Data }) {
             v={v}
             Qset={Qset}
             Vset={Vset}
-            run={run}
+            run={importPhotos}
             saveForm={saveForm}
+            saveDraft={saveDraftForm}
+            onMediaProblems={(n) => {
+              mediaProblems.current = n;
+            }}
             busy={busy}
             dirty={dirty}
             blobs={blobs}
@@ -1148,6 +963,7 @@ function App({ start }: { start: Data }) {
               Photo={Photo}
               open={open}
               edit={(q, v) => edit(q, v)}
+              repeat={(q) => edit(q, moment(q, vs(q)))}
               commit={(next) => run(() => commit(next))}
             />
           </div>

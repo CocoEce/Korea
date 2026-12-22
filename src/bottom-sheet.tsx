@@ -1,4 +1,4 @@
-import { useEffect, useRef, useId, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useId, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 /** Native modal semantics: trapped focus, Escape, inert background and focus return. */
@@ -19,7 +19,7 @@ export function BottomSheet({
   const id = useId();
   const close = useRef(onClose);
   close.current = onClose;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!;
     const opener = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;

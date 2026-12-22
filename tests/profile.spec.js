@@ -191,6 +191,7 @@ test("Animations : trois réactions, pause sous panneau et onglet masqué, rédu
 test("Navigation : conserve le défilement et les filtres de Souvenirs entre onglets", async ({
   page: p,
 }) => {
+  await p.setViewportSize({ width: 375, height: 568 });
   await p.goto(url);
   await nav(p, "Quêtes");
   await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

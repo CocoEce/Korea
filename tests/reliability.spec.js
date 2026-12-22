@@ -1,3 +1,4 @@
+import { setRating } from "./form-helpers.js";
 import { test, expect } from "@playwright/test";
 test("Sauvegarde fractionnée : partie absente et restauration complète avec photos", async ({
   page,
@@ -14,11 +15,11 @@ test("Sauvegarde fractionnée : partie absente et restauration complète avec ph
     .locator("nav")
     .getByRole("button", { name: "Quêtes", exact: true })
     .click();
-  await page.getByText("Ajouter", { exact: true }).click();
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
   await page.getByText("Ajouter une expérience", { exact: true }).click();
   await page.getByLabel("Nom *").fill("Voyage fractionné");
   await page
-    .locator("input[type=file]")
+    .locator("input[type=file]:not([capture])")
     .setInputFiles(["public/icon180.png", "public/icon192.png"]);
   await expect(
     page.getByText("Brouillon enregistré sur cet appareil"),
@@ -42,17 +43,21 @@ test("Sauvegarde fractionnée : partie absente et restauration complète avec ph
   await expect.poll(() => downloads.length).toBe(4);
   const other = await downloads[3].path();
   await page.getByLabel("Réglages", { exact: true }).click();
-  await page.locator("input[type=file]").setInputFiles([files[0]]);
+  await page
+    .locator("input[type=file]:not([capture])")
+    .setInputFiles([files[0]]);
   await expect
     .poll(() => alerts.some((x) => x.includes("manquantes")))
     .toBeTruthy();
   await expect(page.locator("fieldset")).toBeEnabled();
-  await page.locator("input[type=file]").setInputFiles([files[0], other]);
+  await page
+    .locator("input[type=file]:not([capture])")
+    .setInputFiles([files[0], other]);
   await expect
     .poll(() => alerts.some((x) => x.includes("différentes")))
     .toBeTruthy();
   await expect(page.locator("fieldset")).toBeEnabled();
-  await page.locator("input[type=file]").setInputFiles(files);
+  await page.locator("input[type=file]:not([capture])").setInputFiles(files);
   await expect(
     page.getByRole("button", { name: "Profil", exact: true }),
   ).toBeEnabled();
@@ -66,10 +71,10 @@ test("Corbeille récupérable et comparateur", async ({ page }) => {
   await page.goto("http://127.0.0.1:4175/");
   for (const name of ["Premier voyage", "Deuxième voyage"]) {
     await page.getByRole("button", { name: "Quêtes", exact: true }).click();
-    await page.getByText("Ajouter", { exact: true }).click();
+    await page.getByRole("button", { name: "Ajouter", exact: true }).click();
     await page.getByText("Ajouter une expérience", { exact: true }).click();
     await page.getByLabel("Nom *").fill(name);
-    await page.getByLabel("Note sur").fill("0");
+    await setRating(page, 0);
     await page.locator("button.cta").click();
   }
   await page.getByRole("button", { name: "Comparer", exact: true }).click();
@@ -97,7 +102,7 @@ test("Erreur de stockage : formulaire conservé et validation ultérieure sans d
     .locator("nav")
     .getByRole("button", { name: "Quêtes", exact: true })
     .click();
-  await page.getByText("Ajouter", { exact: true }).click();
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
   await page.getByText("Ajouter une expérience", { exact: true }).click();
   await page.getByLabel("Nom *").fill("Saisie protégée");
   await expect(
@@ -129,10 +134,12 @@ test("Restauration interrompue : transaction annulée sans perdre les photos act
     .locator("nav")
     .getByRole("button", { name: "Quêtes", exact: true })
     .click();
-  await page.getByText("Ajouter", { exact: true }).click();
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
   await page.getByText("Ajouter une expérience", { exact: true }).click();
   await page.getByLabel("Nom *").fill("Photo protégée");
-  await page.locator("input[type=file]").setInputFiles("public/icon180.png");
+  await page
+    .locator("input[type=file]:not([capture])")
+    .setInputFiles("public/icon180.png");
   await expect(
     page.getByText("Brouillon enregistré sur cet appareil"),
   ).toBeVisible();
@@ -183,7 +190,7 @@ test("Difficultés réellement enregistrées, statistiques et animation non rejo
   await page.goto("http://127.0.0.1:4175/");
   for (let i = 0; i < 5; i++) {
     await page.getByRole("button", { name: "Quêtes", exact: true }).click();
-    await page.getByText("Ajouter", { exact: true }).click();
+    await page.getByRole("button", { name: "Ajouter", exact: true }).click();
     await page.getByText("Ajouter une expérience", { exact: true }).click();
     await page.getByLabel("Nom *").fill("Difficulté " + i);
     await page

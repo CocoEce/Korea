@@ -1,5 +1,6 @@
 // Paramètres provisoires : conserver les seuils existants jusqu’au catalogue final.
 export const GAME = {
+  defaultDifficulty: 1,
   costs: [10, 20, 40, 80, 120],
   difficulties: ["Facile", "Classique", "Rare", "Épique", "Légendaire"],
   repeat: [1, 0.5, 0.25, 0.1],

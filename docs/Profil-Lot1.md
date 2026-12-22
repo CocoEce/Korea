@@ -1,6 +1,6 @@
 # Lot 1 — Profil immersif, prévisualisation locale
 
-Travail sur `codex/profil-immersif-lot1`, code `01aac87`. **Publication GitHub Pages autorisée par le propriétaire le 22 décembre 2026 pour les essais sur iPhone.** La validation du ressenti sur appareil reste à recueillir. Les lots 2 à 6 ne sont pas commencés. Voir [Publication](Publication.md).
+Travail sur `codex/profil-immersif-lot1`, code `01aac87`. **Publication GitHub Pages autorisée par le propriétaire le 22 décembre 2026 pour les essais sur iPhone.** Le [Lot 2](Quetes-Experiences-Lot2.md) a ensuite été autorisé en local, sans nouvelle publication. Les lots 3 à 6 ne sont pas commencés. Voir [Publication](Publication.md).
 
 ## Organisation visuelle
 

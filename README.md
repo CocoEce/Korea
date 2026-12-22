@@ -5,6 +5,8 @@ La version locale consolidée intègre les 21 avatars finaux, la Carte, les tags
 
 Le [Lot 1 de refonte du profil](docs/Profil-Lot1.md) est une prévisualisation autorisée sur GitHub Pages pour les essais sur iPhone : scène immersive, albums en panneaux et navigation compacte. Le module d’icônes iPhone a été retiré ; l’icône d’installation de la PWA est conservée.
 
+Le [Lot 2 Quêtes et expériences](docs/Quetes-Experiences-Lot2.md) est une prévisualisation **locale non publiée** : listes compactes, tris, brouillons, photos et aperçu du delta XP. La validation du propriétaire est attendue avant publication.
+
 ## Lancer la version incluse
 
 Décompresser complètement le dossier. Avec Node.js 24, ouvrir un terminal dans gnouf et exécuter `node local.mjs`, ou utiliser Demarrer-Windows.cmd sur Windows. Ouvrir http://127.0.0.1:4173/ sur ce même ordinateur. Ctrl+C arrête le serveur. Aucun paquet à télécharger pour ce mode. Garder la même adresse et le même navigateur pour retrouver les données. Ne pas réutiliser cette adresse pour un autre projet sans sauvegarde.

@@ -13,7 +13,7 @@ test("Avatar obtenu : palier 6, rétrogradation, restauration et choix conservé
   await expect(p.locator(".avatar-name")).toHaveText("Tourisgnouf");
   await expect(p.locator(".avatar-history")).toHaveCount(0);
   await nav(p, "Quêtes");
-  await p.getByText("Ajouter", { exact: true }).click();
+  await p.getByRole("button", { name: "Ajouter", exact: true }).click();
   await p.getByText("Ajouter une expérience", { exact: true }).click();
   await p.getByLabel("Nom *", { exact: true }).fill("Plat fictif pour avatar");
   await p
@@ -93,11 +93,11 @@ test("Récupération locale après import : état précédent, photos et avatars
   await p.goto("http://127.0.0.1:4175/");
   async function add(name) {
     await nav(p, "Quêtes");
-    await p.getByText("Ajouter", { exact: true }).click();
+    await p.getByRole("button", { name: "Ajouter", exact: true }).click();
     await p.getByText("Ajouter une expérience", { exact: true }).click();
     await p.getByLabel("Nom *", { exact: true }).fill(name);
     await p
-      .locator(".experience-form input[type=file]")
+      .locator(".experience-form input[type=file]:not([capture])")
       .setInputFiles("public/icon180.png");
     await expect(
       p.getByText("Brouillon enregistré sur cet appareil", { exact: true }),
@@ -117,7 +117,7 @@ test("Récupération locale après import : état précédent, photos et avatars
   await add("Souvenir B fictif");
   await expect(p.locator(".memory")).toHaveCount(2);
   await p.locator(".gear").click();
-  await p.locator("input[type=file]").setInputFiles(file);
+  await p.locator("input[type=file]:not([capture])").setInputFiles(file);
   await expect(p.locator(".avatar-name")).toBeVisible();
   await nav(p, "Souvenirs");
   await expect(p.locator(".memory")).toHaveCount(1);

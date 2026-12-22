@@ -16,6 +16,7 @@ import {
   Columns2,
   Heart,
   X,
+  Plus,
 } from "lucide-react";
 function Illustration({ c }: { c: number }) {
   const Icon = [Soup, Landmark, Mountain, Store, Ticket][c];
@@ -31,12 +32,14 @@ export function Memories({
   Photo,
   open,
   edit,
+  repeat,
   commit,
 }: {
   d: Data;
   Photo: ComponentType<{ id: string; onOpen?: () => void }>;
   open: (q: Q) => void;
   edit: (q: Q, v: V) => void;
+  repeat: (q: Q) => void;
   commit: (d: Data) => void;
 }) {
   const [view, setView] = useState("Journal"),
@@ -306,6 +309,14 @@ export function Memories({
                     <Heart />
                   </button>
                   <button onClick={() => edit(q, v)}>Modifier</button>
+                  <button
+                    className="repeat-experience"
+                    aria-label={`Revivre ${q.name}`}
+                    onClick={() => repeat(q)}
+                  >
+                    <Plus />
+                    Revivre
+                  </button>
                   <button onClick={() => open(q)}>Voir la quête</button>
                   <button
                     onClick={() =>
