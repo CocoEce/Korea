@@ -88,7 +88,7 @@ export function createMapsRequestHandler({
         const link = escapeHtml(frontendURL);
         send(
           200,
-          `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Google connecté</title><body style="font-family:system-ui;padding:24px;background:#faf9f4;color:#143b3c"><h1>Compte Google connecté</h1><p>Retourne dans Gnouf (ou rouvre son icône PWA sur iPhone) pour synchroniser tes listes « Gnouf » et « Gnouf à faire ».</p><p><a href="${link}" style="display:inline-block;padding:12px 18px;background:#134a48;color:#fff;border-radius:12px;text-decoration:none">Revenir à Gnouf</a></p></body></html>`,
+          `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="1;url=${link}"><title>Google connecté</title><body style="font-family:system-ui;padding:24px;background:#faf9f4;color:#143b3c"><h1>Compte Google connecté</h1><p>Redirection vers Gnouf en cours… (sur iPhone, rouvre l’icône PWA si besoin).</p><p><a href="${link}" style="display:inline-block;padding:12px 18px;background:#134a48;color:#fff;border-radius:12px;text-decoration:none">Revenir à Gnouf</a></p></body></html>`,
           true,
         );
         return true;
