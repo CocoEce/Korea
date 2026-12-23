@@ -61,7 +61,6 @@ export class GoogleMapsProvider {
       scope: DATA_PORTABILITY_SCOPE,
       access_type: "offline",
       prompt: "consent",
-      include_granted_scopes: "false",
       code_challenge: challenge,
       code_challenge_method: "S256",
       state,
