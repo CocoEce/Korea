@@ -138,15 +138,11 @@ test("Carte Google Maps : Gnouf par défaut, sélecteur Gnouf à faire, marqueur
   expect(d.geoEvents).toHaveLength(0);
 });
 
-test("Cache temporaire Places exclu des sauvegardes ZIP et données préservées hors ligne", async ({
+test("Cache temporaire Places et jetons exclus des sauvegardes ZIP", async ({
   page: p,
-  context,
 }) => {
   await mockTiles(p);
-  await p.goto("http://127.0.0.1:4174/Korea/");
-  await nav(p, "Réglages");
-  await expect(p.getByText(/Mode hors ligne prêt/)).toBeVisible();
-
+  await p.goto(origin);
   await nav(p, "Carte");
   await p.getByRole("button", { name: "Actualiser", exact: true }).click();
   await p
@@ -181,7 +177,7 @@ test("Cache temporaire Places exclu des sauvegardes ZIP et données préservées
   });
 
   // Vérifier que l'export ZIP ne contient ni le token ni les coordonnées temporaires Places
-  await nav(p, "Réglages");
+  await p.locator(".gear").click();
   const download = p.waitForEvent("download");
   await p
     .getByRole("button", { name: "Exporter ma sauvegarde", exact: true })
@@ -197,9 +193,37 @@ test("Cache temporaire Places exclu des sauvegardes ZIP et données préservées
   expect(json).not.toContain("secret-device-token");
   expect(json).not.toContain("37.551169");
   expect(JSON.parse(json).maps.places).toHaveLength(1);
+});
 
-  // Vérifier la conservation hors connexion
+test("PWA hors connexion : import CSV et listes préservés après rechargement", async ({
+  page: p,
+  context,
+}) => {
+  await mockTiles(p);
+  await p.goto("http://127.0.0.1:4174/Korea/");
+  await p.locator(".gear").click();
+  await expect(p.getByText(/Mode hors ligne prêt/)).toBeVisible();
+
   await context.setOffline(true);
+  await p.reload();
+  await nav(p, "Carte");
+  await p.getByRole("button", { name: "Actualiser", exact: true }).click();
+  await p
+    .getByLabel("Importer des listes Google Maps", { exact: true })
+    .setInputFiles([
+      {
+        name: "Gnouf.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          "Title,URL,Latitude,Longitude\nTour Namsan,https://www.google.com/maps?cid=3001,37.5512,126.9882\n",
+        ),
+      },
+    ]);
+  await p
+    .getByRole("button", { name: "Importer ces lieux", exact: true })
+    .click();
+  await expect(p.getByRole("tab", { name: /Gnouf 1/ })).toBeVisible();
+
   await p.reload();
   await nav(p, "Carte");
   await expect(p.getByRole("tab", { name: /Gnouf 1/ })).toBeVisible();
