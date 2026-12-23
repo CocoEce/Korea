@@ -2,24 +2,50 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { GAME } from "./game-config";
-type Point = { id: string; name: string; lat: number; lng: number };
+
+export type GeoPoint = {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  color?: string;
+};
+
 export function GeoCanvas({
   points,
+  selectedId,
   onSelect,
   onPick,
+  recenterSignal,
 }: {
-  points: Point[];
+  points: GeoPoint[];
+  selectedId?: string;
   onSelect: (id: string) => void;
   onPick?: (lat: number, lng: number) => void;
+  recenterSignal?: number;
 }) {
-  const host = useRef<HTMLDivElement>(null),
-    map = useRef<L.Map | null>(null),
-    layer = useRef<L.LayerGroup | null>(null),
-    pick = useRef(onPick),
-    select = useRef(onSelect);
+  const host = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map | null>(null);
+  const layer = useRef<L.LayerGroup | null>(null);
+  const pick = useRef(onPick);
+  const select = useRef(onSelect);
   pick.current = onPick;
   select.current = onSelect;
   const [failed, F] = useState(!navigator.onLine);
+
+  const fit = (m: L.Map, pts: GeoPoint[]) => {
+    if (pts.length === 1) {
+      m.setView([pts[0].lat, pts[0].lng], 14);
+    } else if (pts.length > 1) {
+      m.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lng])), {
+        maxZoom: 15,
+        padding: [28, 28],
+      });
+    } else {
+      m.setView([36.5, 127.8], 7);
+    }
+  };
+
   useEffect(() => {
     const m = L.map(host.current!, { zoomControl: true }).setView(
       [36.5, 127.8],
@@ -43,30 +69,40 @@ export function GeoCanvas({
       map.current = null;
     };
   }, []);
+
+  const pointsKey = JSON.stringify(
+    points.map((p) => [p.id, p.lat, p.lng, p.color ?? ""]),
+  );
+
   useEffect(() => {
-    const group = layer.current,
-      m = map.current;
+    const group = layer.current;
+    const m = map.current;
     if (!group || !m) return;
     group.clearLayers();
     for (const p of points) {
       const label = document.createElement("span");
       label.textContent = p.name;
+      const active = p.id === selectedId;
+      const stroke = p.color ?? "#134a48";
       L.circleMarker([p.lat, p.lng], {
-        radius: 9,
-        color: "#134a48",
-        fillColor: "#f2be69",
+        radius: active ? 11 : 9,
+        weight: active ? 3 : 2,
+        color: active ? "#ffffff" : stroke,
+        fillColor: active ? stroke : p.color ? p.color : "#f2be69",
         fillOpacity: 1,
       })
         .bindTooltip(label)
         .on("click", () => select.current(p.id))
         .addTo(group);
     }
-    if (points.length)
-      m.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng])), {
-        maxZoom: 14,
-        padding: [25, 25],
-      });
-  }, [JSON.stringify(points)]);
+  }, [pointsKey, selectedId]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    fit(m, points);
+  }, [pointsKey, recenterSignal]);
+
   return (
     <>
       <div
@@ -80,9 +116,9 @@ export function GeoCanvas({
         </p>
       )}
       {failed && (
-        <p>
-          Fond cartographique indisponible. Les repères, coordonnées et fiches
-          restent utilisables.
+        <p role="status">
+          Fond cartographique indisponible. Les lieux et leurs liens Google Maps
+          restent accessibles ci-dessous.
         </p>
       )}
     </>

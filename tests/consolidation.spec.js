@@ -18,8 +18,15 @@ async function boot(p, url = "http://127.0.0.1:4175/") {
   });
   await p.goto(url);
 }
+async function openLegacyManual(p) {
+  const details = p.locator("details.legacy-manual-section");
+  if ((await details.getAttribute("open")) === null) {
+    await details.locator("> summary").click();
+  }
+}
 async function addPlace(p, name, kind, extra = async () => {}) {
   await nav(p, "Carte");
+  await openLegacyManual(p);
   await p.getByRole("button", { name: "Ajouter un lieu", exact: true }).click();
   const form = p.locator(".place-form");
   await form.getByLabel("Nom du lieu *", { exact: true }).fill(name);
@@ -86,6 +93,7 @@ test("Carte : relations, notes indépendantes et découverte manuelle créditée
   expect(d.places.every((p) => p.discoveredAt === undefined)).toBeTruthy();
   expect(d.visits[0].tags).toEqual(["cafe"]);
   await nav(p, "Carte");
+  await openLegacyManual(p);
   if (
     await p
       .getByRole("button", { name: "Retour aux lieux", exact: true })
@@ -107,6 +115,7 @@ test("Carte : relations, notes indépendantes et découverte manuelle créditée
   expect(d.places.filter((p) => p.discoveredAt !== undefined)).toHaveLength(1);
   await nav(p, "Profil");
   await nav(p, "Carte");
+  await openLegacyManual(p);
   await expect(
     p.getByRole("button", { name: /Confirmer la découverte/ }),
   ).toHaveCount(0);
@@ -148,16 +157,14 @@ test("Repère manuel et mode liste hors connexion", async ({
     }),
   );
   await nav(p, "Carte");
+  await openLegacyManual(p);
   await p.getByRole("button", { name: "Ajouter un lieu", exact: true }).click();
   await p.getByLabel("Nom du lieu *", { exact: true }).fill("Repère manuel");
   await p
-    .getByRole("button", {
-      name: "Placer manuellement sur la carte",
-      exact: true,
-    })
+    .getByRole("button", { name: "Placer manuellement sur la carte", exact: true })
     .click();
-  await expect(p.locator(".geo-map")).toBeVisible();
-  await p.locator(".geo-map").click({ position: { x: 170, y: 170 } });
+  await expect(p.locator("details.legacy-manual-section .geo-map")).toBeVisible();
+  await p.locator("details.legacy-manual-section .geo-map").click({ position: { x: 170, y: 170 } });
   await expect(p.getByLabel("Latitude", { exact: true })).not.toHaveValue("");
   await p
     .getByRole("button", { name: "Enregistrer le lieu", exact: true })
@@ -168,13 +175,14 @@ test("Repère manuel et mode liste hors connexion", async ({
   await p
     .getByRole("button", { name: "Retour aux lieux", exact: true })
     .click();
-  await p.locator(".leaflet-interactive").first().click();
+  await p.locator("details.legacy-manual-section .leaflet-interactive").first().click();
   await expect(
     p.getByRole("heading", { name: "Repère manuel", exact: true }),
   ).toBeVisible();
   await context.setOffline(true);
   await p.reload();
   await nav(p, "Carte");
+  await openLegacyManual(p);
   await p.getByRole("button", { name: /Repère manuel/ }).click();
   await expect(
     p.getByRole("heading", { name: "Repère manuel", exact: true }),
@@ -346,6 +354,7 @@ test("Quête et lieu supprimés restent récupérables, avec filtres du carnet",
     .getByRole("button", { name: "Restaurer le lieu", exact: true })
     .click();
   await nav(p, "Carte");
+  await openLegacyManual(p);
   await p.getByText("Rechercher et filtrer", { exact: true }).click();
   await p.getByLabel("Ville à afficher", { exact: true }).fill("seoul");
   await expect(

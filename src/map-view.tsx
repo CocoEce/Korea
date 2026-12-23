@@ -7,6 +7,7 @@ import { fold, similar } from "./search";
 import { TagsInput, CoverPicker } from "./metadata";
 import { resize } from "./store";
 import { GeoCanvas } from "./geo-canvas";
+import { MapsListsView } from "./maps-lists-view";
 export function MapView({
   d,
   commit,
@@ -37,7 +38,8 @@ export function MapView({
     [selected, S] = useState(""),
     [edit, E] = useState<P | null>(null),
     [busy, B] = useState(false),
-    [error, ErrorSet] = useState("");
+    [error, ErrorSet] = useState(""),
+    [legacyOpen, setLegacyOpen] = useState(!!requestId);
   const blobs = useRef(new Map<string, Blob>()),
     dirty = useRef(false);
   useEffect(() => {
@@ -50,6 +52,7 @@ export function MapView({
         return;
       dirty.current = false;
       onDirty?.(false);
+      setLegacyOpen(true);
       S(requestId);
       E(null);
     }
@@ -175,12 +178,19 @@ export function MapView({
   }
   return (
     <>
-      <div className="title">
-        <h1>Carte</h1>
-        <button className="soft-button" onClick={() => start()}>
-          Ajouter un lieu
-        </button>
-      </div>
+      <MapsListsView d={d} commit={commit} active={active} />
+      <details
+        className="extra-details legacy-manual-section"
+        open={legacyOpen}
+        onToggle={(e) => setLegacyOpen(e.currentTarget.open)}
+      >
+        <summary>Carnet manuel</summary>
+        <div className="title">
+          <h2>Carnet manuel</h2>
+          <button className="soft-button" onClick={() => start()}>
+            Ajouter un lieu
+          </button>
+        </div>
       {error && !edit && <p role="alert">{error}</p>}
       <div className="filters">
         <button
@@ -828,6 +838,7 @@ export function MapView({
         Localisation manuelle uniquement. Aucun suivi GPS. Les fiches et le mode
         liste restent disponibles hors connexion.
       </p>
+      </details>
     </>
   );
 }

@@ -4,6 +4,7 @@ import { GAME, LEGACY_GAME } from "./game-config.ts";
 import { oldXP, bonus, xp, ledger, total, visitXP, coefficient } from "./xp.ts";
 export * from "./xp.ts";
 import { z } from "zod";
+import { MapsState, emptyMaps } from "./maps-model.ts";
 export const cats = [
   "Gastronomie",
   "Culture",
@@ -124,6 +125,7 @@ export const State = z
       .union([z.literal(4), z.literal(5), z.literal(6)])
       .default(5)
       .transform(() => 6 as const),
+    maps: MapsState.default(emptyMaps),
     rulesVersion: z.union([z.literal(1), z.literal(2)]).default(1),
     selectedAvatarId: id.optional(),
     pendingEvolutions: z
@@ -333,6 +335,7 @@ export function blank(): Data {
   return {
     format: 1,
     schema: 6,
+    maps: emptyMaps(),
     rulesVersion: 2,
     pendingEvolutions: [],
     avatarChoices: [],

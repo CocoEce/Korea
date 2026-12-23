@@ -26,6 +26,14 @@ db.version(6)
       await tx.table("app").put(upgradedState(raw), "main");
     }
   });
+db.version(7).stores({
+  app: "",
+  images: "",
+  staging: "",
+  snapshots: "id,at",
+  integrations: "",
+  coordinates: "placeId,expiresAt",
+});
 export const app = db.table<Data, string>("app"),
   images = db.table<Blob | ArrayBuffer, string>("images");
 export async function image(id: string) {
