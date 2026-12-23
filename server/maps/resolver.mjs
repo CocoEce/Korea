@@ -35,7 +35,7 @@ const safeHttpUrl = (raw) => {
 
 /**
  * Résout jusqu'à 20 lieux Google Maps (URL → Place ID → coordonnées Essentials).
- * Réutilise exactement le pipeline validé du POC (8/8 lieux) sans aucun stockage durable.
+ * Réutilise exactement le pipeline validé du POC (8/8 lieux) sans stockage durable.
  */
 export async function resolveCoordinatesBatch(
   rawPlaces,
@@ -87,7 +87,9 @@ export async function resolveCoordinatesBatch(
     validItems.push({
       id,
       url: parsed?.url ?? url,
-      placeId: explicitPlaceId ?? (validPlaceId(parsed?.placeId) ? parsed.placeId : null),
+      placeId:
+        explicitPlaceId ??
+        (validPlaceId(parsed?.placeId) ? parsed.placeId : null),
     });
   }
 
@@ -98,7 +100,6 @@ export async function resolveCoordinatesBatch(
     else toResolve.push(item);
   }
 
-  // Étape 1 : Maps Tools Resolution API (batch jusqu'à 20 URLs → Place IDs, SKU IDs Only)
   if (toResolve.length) {
     let response;
     try {
@@ -125,7 +126,10 @@ export async function resolveCoordinatesBatch(
       });
     }
     const body = await response.json();
-    if (!Array.isArray(body?.entities) || body.entities.length !== toResolve.length) {
+    if (
+      !Array.isArray(body?.entities) ||
+      body.entities.length !== toResolve.length
+    ) {
       throw Object.assign(new Error("MAPS_RESOLUTION_INVALID"), {
         code: "MAPS_RESOLUTION_INVALID",
         status: 502,
@@ -149,7 +153,6 @@ export async function resolveCoordinatesBatch(
     });
   }
 
-  // Étape 2 : Place Details (New) Essentials — masque strict id,location,attributions
   for (const item of validItems) {
     const placeId = resolvedIds.get(item.id);
     if (!placeId) continue;
@@ -191,7 +194,9 @@ export async function resolveCoordinatesBatch(
     }
 
     const acquiredAt = now();
-    const attribution = (Array.isArray(body.attributions) ? body.attributions : [])
+    const attribution = (
+      Array.isArray(body.attributions) ? body.attributions : []
+    )
       .map((a) => {
         const name = String(a?.provider ?? "").slice(0, 300);
         const url = safeHttpUrl(a?.providerUri);

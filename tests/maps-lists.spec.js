@@ -20,79 +20,206 @@ async function mockTiles(p) {
   );
 }
 
-test("Carte Google Maps : Gnouf par défaut, sélecteur Gnouf à faire, marqueur et lien Google Maps", async ({
+test("État initial déconnecté : bouton Connecter Google Maps visible, aucun import manuel imposé", async ({
   page: p,
 }) => {
   await mockTiles(p);
-  await p.route("**/api/maps/resolve-coordinates", (r) =>
-    r.fulfill({ status: 503, json: { error: "RESOLVER_KEY_MISSING" } }),
+  await p.route("**/api/maps/health", (r) =>
+    r.fulfill({
+      status: 200,
+      json: {
+        ok: true,
+        oauthConfigured: false,
+        placesConfigured: false,
+        requiresSetupCode: false,
+      },
+    }),
   );
   await p.goto(origin);
   await nav(p, "Carte");
 
-  // Gnouf est sélectionné par défaut
+  await expect(
+    p.getByRole("button", { name: "Connecter Google Maps", exact: true }).first(),
+  ).toBeVisible();
   await expect(p.getByRole("tab", { name: /Gnouf 0/ })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  await expect(p.getByRole("tab", { name: /Gnouf à faire 0/ })).toHaveAttribute(
-    "aria-selected",
-    "false",
-  );
+  await expect(p.getByRole("tab", { name: /Gnouf à faire 0/ })).toBeVisible();
+  await expect(
+    p.getByText(/Configuration OAuth Google requise sur le backend/),
+  ).toBeVisible();
+  await expect(p.locator('input[type="file"]')).toHaveCount(0);
+});
 
-  // Importer Gnouf.csv et Gnouf à faire.csv
-  await p.getByRole("button", { name: "Actualiser", exact: true }).click();
-  await p
-    .getByLabel("Importer des listes Google Maps", { exact: true })
-    .setInputFiles([
-      {
-        name: "Gnouf.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(
-          [
-            "Title,URL,Latitude,Longitude",
-            "Café Bukchon,https://www.google.com/maps?cid=1001,37.5826,126.9830",
-            "Marché sans GPS,https://www.google.com/maps?cid=1002,,",
-          ].join("\n"),
-        ),
-      },
-      {
-        name: "Gnouf à faire.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(
-          [
-            "Title,URL,Latitude,Longitude",
-            "Parc Hangang,https://www.google.com/maps?cid=2001,37.5283,126.9342",
-          ].join("\n"),
-        ),
-      },
-    ]);
+test("Synchronisation OAuth simulée : Gnouf + Gnouf à faire, coordonnées, marqueurs, ZIP et expiration", async ({
+  page: p,
+}) => {
+  await mockTiles(p);
+  const now = Date.now();
+  let phase = "connected";
+  let coordCalls = 0;
 
-  await expect(p.locator(".maps-preview")).toContainText("3 nouveau(x)");
+  await p.route("**/api/maps/**", async (r) => {
+    const pathname = new URL(r.request().url()).pathname;
+    if (pathname.endsWith("/health")) {
+      return r.fulfill({
+        status: 200,
+        json: {
+          ok: true,
+          oauthConfigured: true,
+          placesConfigured: true,
+          requiresSetupCode: false,
+        },
+      });
+    }
+    if (pathname.endsWith("/status")) {
+      if (phase === "expired") {
+        return r.fulfill({
+          status: 401,
+          json: { error: "GOOGLE_CONSENT_EXPIRED" },
+        });
+      }
+      return r.fulfill({
+        status: 200,
+        json: {
+          phase,
+          receipt: phase === "ready" ? "job-mock-1" : null,
+          error: null,
+          nextAllowedAt: phase === "ready" ? now + 86400000 : null,
+          lastExportAt: phase === "ready" ? now : null,
+          grantExpiresAt: now + 7 * 86400000,
+          placesConfigured: true,
+          canSync: phase === "connected",
+        },
+      });
+    }
+    if (pathname.endsWith("/sync")) {
+      phase = "ready";
+      return r.fulfill({
+        status: 200,
+        json: {
+          phase: "ready",
+          receipt: "job-mock-1",
+          error: null,
+          nextAllowedAt: now + 86400000,
+          lastExportAt: now,
+          grantExpiresAt: now + 7 * 86400000,
+          placesConfigured: true,
+          canSync: false,
+        },
+      });
+    }
+    if (pathname.endsWith("/snapshot")) {
+      return r.fulfill({
+        status: 200,
+        json: {
+          snapshot: {
+            connectionId: "conn-1",
+            id: "job-mock-1",
+            generation: 1,
+            at: now,
+            complete: true,
+            origin: "google-export",
+            lists: [
+              {
+                id: "maps-gnouf",
+                sourceName: "Gnouf",
+                items: [
+                  {
+                    cid: "1001",
+                    name: "Café Bukchon",
+                    url: "https://www.google.com/maps?cid=1001",
+                  },
+                  {
+                    cid: "1002",
+                    name: "Lieu sans position",
+                    url: "https://www.google.com/maps?cid=1002",
+                  },
+                ],
+              },
+              {
+                id: "maps-gnouf-a-faire",
+                sourceName: "Gnouf à faire",
+                items: [
+                  {
+                    cid: "2001",
+                    name: "Parc Hangang",
+                    url: "https://www.google.com/maps?cid=2001",
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      });
+    }
+    if (pathname.endsWith("/coordinates")) {
+      coordCalls++;
+      const body = r.request().postDataJSON();
+      const coordinates = [];
+      const failures = [];
+      for (const item of body.places) {
+        if (item.url.includes("cid=1001")) {
+          coordinates.push({
+            id: item.id,
+            placeId: "ChIJBukchon",
+            lat: 37.5826,
+            lng: 126.983,
+            acquiredAt: now,
+            expiresAt: now + 7 * 86400000,
+            attribution: [],
+          });
+        } else if (item.url.includes("cid=2001")) {
+          coordinates.push({
+            id: item.id,
+            placeId: "ChIJHangang",
+            lat: 37.5283,
+            lng: 126.9342,
+            acquiredAt: now,
+            expiresAt: now + 7 * 86400000,
+            attribution: [],
+          });
+        } else {
+          failures.push({ id: item.id, error: "PLACE_ID_UNRESOLVED" });
+        }
+      }
+      return r.fulfill({ status: 200, json: { coordinates, failures } });
+    }
+    return r.fulfill({ status: 404, json: { error: "NOT_FOUND" } });
+  });
+
+  await p.goto(origin);
+  // Simuler la session obtenue après retour OAuth (/pair)
+  await p.evaluate(async () => {
+    const { db } = await import("/src/store.ts");
+    await db
+      .table("integrations")
+      .put({ token: "mock-device-session-token-1234567890" }, "maps-session");
+  });
+
+  await nav(p, "Carte");
+  await expect(p.getByText("Compte Google connecté")).toBeVisible();
+
+  // Clic sur « Synchroniser mes listes »
   await p
-    .getByRole("button", { name: "Importer et positionner", exact: true })
+    .getByRole("button", { name: "Synchroniser mes listes", exact: true })
     .click();
-  await p.getByRole("button", { name: "Voir la carte", exact: true }).click();
 
-  // Vérifie les compteurs des deux onglets
   await expect(p.getByRole("tab", { name: /Gnouf 2/ })).toHaveAttribute(
     "aria-selected",
     "true",
   );
   await expect(p.getByRole("tab", { name: /Gnouf à faire 1/ })).toBeVisible();
+  await expect(p.getByText(/Dernière synchronisation :/)).toBeVisible();
+  expect(coordCalls).toBe(1);
 
-  // 1 marqueur sur la carte pour Gnouf (et 1 lieu sans coordonnées signalé)
+  // Marqueur sur Gnouf + fiche épurée (nom + liste + lien Google Maps)
   await expect(
     p.locator(".maps-lists-view .leaflet-interactive"),
   ).toHaveCount(1);
-  await expect(p.locator(".maps-unpositioned-note")).toContainText(
-    "1 lieu de « Gnouf » sans coordonnées",
-  );
-
-  // Clic sur le marqueur : affiche le nom et le lien Google Maps (sans notation)
   await p.locator(".maps-lists-view .leaflet-interactive").first().click();
   const card = p.locator(".maps-selected-card");
-  await expect(card).toBeVisible();
   await expect(
     card.getByRole("heading", { name: "Café Bukchon", exact: true }),
   ).toBeVisible();
@@ -113,105 +240,7 @@ test("Carte Google Maps : Gnouf par défaut, sélecteur Gnouf à faire, marqueur
     card.getByRole("link", { name: "Ouvrir dans Google Maps", exact: true }),
   ).toHaveAttribute("href", "https://www.google.com/maps?cid=2001");
 
-  // Actualisation de Gnouf avec un nouveau lieu + un doublon : pas de doublon, pas de perte
-  await p.getByRole("button", { name: "Actualiser", exact: true }).click();
-  await p
-    .getByLabel("Importer des listes Google Maps", { exact: true })
-    .setInputFiles([
-      {
-        name: "Gnouf.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(
-          [
-            "Title,URL,Latitude,Longitude",
-            "Café Bukchon,https://www.google.com/maps?cid=1001,37.5826,126.9830",
-            "Hongdae Street,https://www.google.com/maps?cid=1003,37.5563,126.9220",
-          ].join("\n"),
-        ),
-      },
-    ]);
-  await expect(p.locator(".maps-preview")).toContainText("1 nouveau(x)");
-  await p
-    .getByRole("button", { name: "Importer et positionner", exact: true })
-    .click();
-  await p.getByRole("button", { name: "Voir la carte", exact: true }).click();
-
-  await expect(p.getByRole("tab", { name: /Gnouf 3/ })).toBeVisible();
-  await expect(p.getByRole("tab", { name: /Gnouf à faire 1/ })).toBeVisible();
-  const d = await state(p);
-  expect(d.maps.places).toHaveLength(4);
-  expect(d.geoEvents).toHaveLength(0);
-});
-
-test("Résolution automatique URL → Place ID → Coordonnées à l'import et exclusion des ZIP", async ({
-  page: p,
-}) => {
-  await mockTiles(p);
-  let resolverCalls = 0;
-  await p.route("**/api/maps/resolve-coordinates", async (r) => {
-    resolverCalls++;
-    const body = r.request().postDataJSON();
-    const now = Date.now();
-    const coordinates = [];
-    const failures = [];
-    for (const item of body.places) {
-      if (item.url.includes("cid=5001")) {
-        coordinates.push({
-          id: item.id,
-          placeId: "ChIJNamsanMock",
-          lat: 37.551169,
-          lng: 126.988227,
-          acquiredAt: now,
-          expiresAt: now + 7 * 86400000,
-          attribution: [],
-        });
-      } else {
-        failures.push({ id: item.id, error: "PLACE_ID_UNRESOLVED" });
-      }
-    }
-    await r.fulfill({ status: 200, json: { coordinates, failures } });
-  });
-
-  await p.goto(origin);
-  await nav(p, "Carte");
-  await p.getByRole("button", { name: "Actualiser", exact: true }).click();
-  await p
-    .getByLabel("Importer des listes Google Maps", { exact: true })
-    .setInputFiles([
-      {
-        name: "Gnouf.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(
-          [
-            "Title,URL",
-            "Tour Namsan,https://www.google.com/maps?cid=5001",
-            "Lieu introuvable,https://www.google.com/maps?cid=5002",
-          ].join("\n"),
-        ),
-      },
-    ]);
-  await p
-    .getByRole("button", { name: "Importer et positionner", exact: true })
-    .click();
-
-  await expect(p.locator(".maps-summary")).toContainText(
-    "1 lieu positionné sur la carte",
-  );
-  await expect(p.locator(".maps-summary")).toContainText(
-    "1 lieu introuvable dans Google Maps",
-  );
-  await p.getByRole("button", { name: "Voir la carte", exact: true }).click();
-
-  expect(resolverCalls).toBe(1);
-  await expect(
-    p.locator(".maps-lists-view .leaflet-interactive"),
-  ).toHaveCount(1);
-  await p.locator(".maps-lists-view .leaflet-interactive").first().click();
-  await expect(
-    p.locator(".maps-selected-card").getByRole("heading", { name: "Tour Namsan" }),
-  ).toBeVisible();
-
-  // Vérifier que les coordonnées temporaires Places sont absentes de la sauvegarde ZIP permanente
+  // Export ZIP : ni le jeton de session ni les coordonnées temporaires Places ne sont exportés
   await p.locator(".gear").click();
   const download = p.waitForEvent("download");
   await p
@@ -225,11 +254,20 @@ test("Résolution automatique URL → Place ID → Coordonnées à l'import et e
     .find((e) => e.filename === "gnouf.json")
     .getData(new TextWriter());
   await reader.close();
-  expect(json).not.toContain("37.551169");
-  expect(JSON.parse(json).maps.places).toHaveLength(2);
+  expect(json).not.toContain("mock-device-session-token");
+  expect(json).not.toContain("37.5826");
+  expect(JSON.parse(json).maps.places).toHaveLength(3);
+
+  // Expiration du consentement : les lieux synchronisés restent conservés
+  phase = "expired";
+  await p.reload();
+  await nav(p, "Carte");
+  await expect(p.getByRole("alert")).toContainText(/expiré/);
+  expect((await state(p)).maps.places).toHaveLength(3);
+  expect((await state(p)).geoEvents).toHaveLength(0);
 });
 
-test("PWA hors connexion : import CSV et listes préservés après rechargement", async ({
+test("PWA hors connexion : listes déjà synchronisées consultables sans réseau", async ({
   page: p,
   context,
 }) => {
@@ -241,25 +279,6 @@ test("PWA hors connexion : import CSV et listes préservés après rechargement"
   await context.setOffline(true);
   await p.reload();
   await nav(p, "Carte");
-  await p.getByRole("button", { name: "Actualiser", exact: true }).click();
-  await p
-    .getByLabel("Importer des listes Google Maps", { exact: true })
-    .setInputFiles([
-      {
-        name: "Gnouf.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(
-          "Title,URL,Latitude,Longitude\nTour Namsan,https://www.google.com/maps?cid=3001,37.5512,126.9882\n",
-        ),
-      },
-    ]);
-  await p
-    .getByRole("button", { name: "Importer et positionner", exact: true })
-    .click();
-  await p.getByRole("button", { name: "Voir la carte", exact: true }).click();
-  await expect(p.getByRole("tab", { name: /Gnouf 1/ })).toBeVisible();
-
-  await p.reload();
-  await nav(p, "Carte");
-  await expect(p.getByRole("tab", { name: /Gnouf 1/ })).toBeVisible();
+  await expect(p.getByText(/Mode hors connexion/)).toBeVisible();
+  await expect(p.getByRole("tab", { name: /Gnouf 0/ })).toBeVisible();
 });

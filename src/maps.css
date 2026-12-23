@@ -1,3 +1,69 @@
+.maps-account-bar {
+  background: #fff;
+  border: 1px solid #dde6df;
+  border-radius: 18px;
+  padding: 12px 14px;
+  margin: 8px 0 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.maps-connect-box,
+.maps-connected-box {
+  display: grid;
+  gap: 8px;
+}
+
+.maps-connect-box p,
+.maps-connected-box p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.maps-connected-row,
+.maps-working-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.maps-link-btn {
+  border: 0;
+  background: transparent;
+  color: #8f3a2e;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 36px;
+  padding: 4px 8px;
+}
+
+.maps-warning {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fdf3e7;
+  color: #7c4213;
+  font-size: 13px;
+}
+
+.maps-notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #edf4ef;
+  color: #134a48;
+  font-size: 13px;
+}
+
+.maps-code-field {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .maps-list-switcher {
   display: grid;
   grid-template-columns: 1fr 1fr;

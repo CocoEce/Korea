@@ -1,51 +1,31 @@
 import { z } from "zod";
 import { CachedCoordinates, type Coordinates } from "./maps-cache";
+import { db } from "./store";
 
 export const MapsConfig = z.object({
-  resolverUrl: z.string().default(""),
-  enabled: z.boolean().default(false),
   backendUrl: z.string().default(""),
   browserKey: z.string().default(""),
   mapId: z.string().default(""),
 });
 export type MapsConfiguration = z.infer<typeof MapsConfig>;
 
-const MAX_BATCH = 20;
+export type MapsHealth = {
+  ok: boolean;
+  oauthConfigured: boolean;
+  placesConfigured: boolean;
+  requiresSetupCode: boolean;
+};
 
-export async function mapsConfig(): Promise<MapsConfiguration> {
-  try {
-    const r = await fetch("./maps-config.json", { cache: "no-store" });
-    if (!r.ok) return MapsConfig.parse({});
-    const c = MapsConfig.parse(await r.json());
-    if (c.resolverUrl) {
-      const u = new URL(c.resolverUrl);
-      if (
-        u.protocol !== "https:" &&
-        !["localhost", "127.0.0.1"].includes(u.hostname)
-      ) {
-        throw Error("Adresse du résolveur non sécurisée");
-      }
-      if (u.username || u.password || u.search || u.hash) {
-        throw Error("Adresse du résolveur invalide");
-      }
-    }
-    return c;
-  } catch {
-    return MapsConfig.parse({});
-  }
-}
-
-export function resolveEndpointUrl(config: MapsConfiguration | null): string | null {
-  const configured = config?.resolverUrl?.trim();
-  if (configured) {
-    return configured.replace(/\/$/, "") + "/resolve-coordinates";
-  }
-  const host = typeof location !== "undefined" ? location.hostname : "";
-  if (host === "localhost" || host === "127.0.0.1") {
-    return "./api/maps/resolve-coordinates";
-  }
-  return null;
-}
+export type MapsRemoteStatus = {
+  phase: string;
+  receipt: string | null;
+  error: string | null;
+  nextAllowedAt: number | null;
+  lastExportAt: number | null;
+  grantExpiresAt: number | null;
+  placesConfigured: boolean;
+  canSync: boolean;
+};
 
 export type ResolveRequestPlace = {
   id: string;
@@ -70,26 +50,228 @@ export type ResolveProgress = {
   failed: number;
 };
 
+const MAX_BATCH = 20;
+
+export async function mapsConfig(): Promise<MapsConfiguration> {
+  try {
+    const r = await fetch("./maps-config.json", { cache: "no-store" });
+    if (!r.ok) return MapsConfig.parse({});
+    const c = MapsConfig.parse(await r.json());
+    if (c.backendUrl) {
+      const u = new URL(c.backendUrl);
+      if (
+        u.protocol !== "https:" &&
+        !["localhost", "127.0.0.1"].includes(u.hostname)
+      ) {
+        throw Error("Adresse du service Google Maps non sécurisée");
+      }
+      if (u.username || u.password || u.search || u.hash) {
+        throw Error("Adresse du service Google Maps invalide");
+      }
+    }
+    return c;
+  } catch {
+    return MapsConfig.parse({});
+  }
+}
+
+export function mapsBaseUrl(config: MapsConfiguration | null): string | null {
+  const configured = config?.backendUrl?.trim();
+  if (configured) return configured.replace(/\/$/, "");
+  const host = typeof location !== "undefined" ? location.hostname : "";
+  if (host === "localhost" || host === "127.0.0.1") {
+    return "./api/maps";
+  }
+  return null;
+}
+
 const ERROR_MESSAGES: Record<string, string> = {
+  OAUTH_NOT_CONFIGURED:
+    "La connexion Google OAuth n’est pas encore configurée sur le backend (client ID / secret requis côté serveur).",
+  CONNECTION_CODE_INVALID: "Code d’accès incorrect.",
+  CONNECTION_REQUIRED:
+    "Session expirée : reconnecte ton compte Google Maps.",
+  DISCONNECT_BEFORE_RECONNECT:
+    "Un compte Google est déjà connecté. Déconnecte-le d’abord si tu veux changer de compte.",
+  GOOGLE_CONSENT_EXPIRED:
+    "L’autorisation Google a expiré (limite de 7 jours en mode test). Reconnecte Google Maps pour continuer.",
+  GOOGLE_CONSENT_ONE_TIME_USED:
+    "L’autorisation Google était à usage unique. Reconnecte ton compte pour lancer une nouvelle synchronisation.",
+  GOOGLE_COOLDOWN_ACTIVE:
+    "Google Data Portability autorise au maximum une synchronisation toutes les 24 heures.",
+  GOOGLE_REGION_OR_ACCESS_DENIED:
+    "Google Data Portability a refusé l’accès (vérifie la région du compte ou l’activation de l’API).",
+  GOOGLE_EXPORT_FAILED:
+    "L’export Google Data Portability a échoué côté Google. Tes lieux précédents restent conservés.",
+  GNOUF_LIST_MISSING:
+    "Aucune liste « Gnouf » ni « Gnouf à faire » trouvée dans ton compte Google Maps. Crée-les dans Google Maps puis réessaie.",
+  GNOUF_LIST_AMBIGUOUS:
+    "Plusieurs listes portent le même nom dans Google Maps. Renomme le doublon puis réessaie.",
   RESOLVER_KEY_MISSING:
-    "La clé API Google Maps n’est pas encore configurée sur le résolveur. Les lieux restent importés et accessibles dans la liste.",
+    "La clé API Google Maps (Places) n’est pas encore configurée côté backend. Tes listes sont synchronisées et restent accessibles avec leurs liens Google Maps.",
   COORDINATES_QUOTA_REACHED:
-    "Plafond quotidien de résolution atteint. Les lieux déjà positionnés restent affichés et les autres restent accessibles dans la liste.",
+    "Le plafond de résolution de coordonnées est atteint pour aujourd’hui. Les autres lieux restent accessibles en liste.",
   MAPS_RESOLUTION_FAILED:
-    "L’API Google Maps a refusé la résolution des URL. Vérifie la clé API et les API activées.",
-  MAPS_RESOLUTION_UNAVAILABLE:
-    "Service Google Maps momentanément indisponible. Tes lieux restent enregistrés.",
+    "Google Maps a refusé la résolution d’URL. Vérifie la clé API serveur et les API activées.",
+  PAIRING_EXPIRED:
+    "Le délai de connexion a expiré. Relance « Connecter Google Maps ».",
 };
 
-export function resolverErrorMessage(code: string): string {
+export function mapsErrorMessage(code: string): string {
   return (
     ERROR_MESSAGES[code] ??
-    "Résolution des coordonnées impossible pour le moment. Tes lieux restent enregistrés."
+    "Service Google Maps momentanément indisponible. Tes données Gnouf restent intactes."
   );
+}
+
+export async function mapsSession(): Promise<{ token: string } | undefined> {
+  return db.table("integrations").get("maps-session");
+}
+
+export async function clearMapsSession(): Promise<void> {
+  await db.table("integrations").delete("maps-session");
+  await db.table("integrations").delete("maps-pairing");
+}
+
+async function callMapsApi(
+  config: MapsConfiguration | null,
+  path: string,
+  options: { method?: "GET" | "POST"; body?: unknown; token?: string } = {},
+) {
+  const base = mapsBaseUrl(config);
+  if (!base) {
+    throw Object.assign(Error("OAUTH_NOT_CONFIGURED"), {
+      code: "OAUTH_NOT_CONFIGURED",
+    });
+  }
+  const method = options.method ?? (options.body !== undefined ? "POST" : "GET");
+  let r: Response;
+  try {
+    r = await fetch(base + path, {
+      method,
+      headers: {
+        ...(options.body !== undefined
+          ? { "Content-Type": "application/json" }
+          : {}),
+        ...(options.token ? { Authorization: "Bearer " + options.token } : {}),
+      },
+      ...(options.body !== undefined
+        ? { body: JSON.stringify(options.body) }
+        : {}),
+      signal: AbortSignal.timeout(35000),
+      cache: "no-store",
+      credentials: "omit",
+    });
+  } catch {
+    throw Object.assign(Error("NETWORK_UNAVAILABLE"), {
+      code: "NETWORK_UNAVAILABLE",
+    });
+  }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const code = String(data?.error ?? "SERVICE_UNAVAILABLE");
+    throw Object.assign(Error(mapsErrorMessage(code)), { code, status: r.status });
+  }
+  return data;
+}
+
+export async function mapsHealth(
+  config: MapsConfiguration | null,
+): Promise<MapsHealth | null> {
+  const base = mapsBaseUrl(config);
+  if (!base) return null;
+  try {
+    const data = await callMapsApi(config, "/health", { method: "GET" });
+    return {
+      ok: Boolean(data.ok),
+      oauthConfigured: Boolean(data.oauthConfigured),
+      placesConfigured: Boolean(data.placesConfigured),
+      requiresSetupCode: Boolean(data.requiresSetupCode),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function connectGoogleMaps(
+  config: MapsConfiguration | null,
+  setupCode = "",
+) {
+  const result = await callMapsApi(config, "/connect", {
+    method: "POST",
+    body: setupCode ? { setupCode } : {},
+  });
+  const url = new URL(result.authorizationUrl);
+  if (url.protocol !== "https:" || url.hostname !== "accounts.google.com") {
+    throw Error("URL d’autorisation Google invalide");
+  }
+  await db
+    .table("integrations")
+    .put(
+      { token: result.pairingToken, expiresAt: Date.now() + 10 * 60000 },
+      "maps-pairing",
+    );
+  window.location.assign(url.href);
+}
+
+export async function finishGooglePairing(
+  config: MapsConfiguration | null,
+): Promise<{ paired: boolean; pending: boolean }> {
+  const p = await db.table("integrations").get("maps-pairing");
+  if (!p) return { paired: false, pending: false };
+  if (p.expiresAt < Date.now()) {
+    await db.table("integrations").delete("maps-pairing");
+    return { paired: false, pending: false };
+  }
+  const result = await callMapsApi(config, "/pair", {
+    method: "POST",
+    body: {},
+    token: p.token,
+  });
+  if (result.pending) return { paired: false, pending: true };
+  if (result.token) {
+    await db.table("integrations").put({ token: result.token }, "maps-session");
+    await db.table("integrations").delete("maps-pairing");
+    return { paired: true, pending: false };
+  }
+  return { paired: false, pending: false };
+}
+
+export async function mapsStatus(
+  config: MapsConfiguration | null,
+  token: string,
+): Promise<MapsRemoteStatus> {
+  return callMapsApi(config, "/status", { method: "GET", token });
+}
+
+export async function startMapsSync(
+  config: MapsConfiguration | null,
+  token: string,
+): Promise<MapsRemoteStatus> {
+  return callMapsApi(config, "/sync", { method: "POST", body: {}, token });
+}
+
+export async function fetchMapsSnapshot(
+  config: MapsConfiguration | null,
+  token: string,
+) {
+  return callMapsApi(config, "/snapshot", { method: "GET", token });
+}
+
+export async function disconnectGoogleMaps(
+  config: MapsConfiguration | null,
+  token: string,
+) {
+  try {
+    await callMapsApi(config, "/disconnect", { method: "POST", body: {}, token });
+  } finally {
+    await clearMapsSession();
+  }
 }
 
 export async function resolvePlacesCoordinates(
   config: MapsConfiguration | null,
+  token: string,
   places: ResolveRequestPlace[],
   onProgress?: (progress: ResolveProgress) => void,
 ): Promise<{
@@ -97,24 +279,13 @@ export async function resolvePlacesCoordinates(
   failures: ResolveFailure[];
   unavailableMessage?: string;
 }> {
-  if (!places.length) {
-    return { coordinates: [], failures: [] };
-  }
+  if (!places.length) return { coordinates: [], failures: [] };
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     return {
       coordinates: [],
       failures: [],
       unavailableMessage:
-        "Mode hors connexion : les lieux sont importés et pourront être positionnés dès le retour du réseau.",
-    };
-  }
-  const endpoint = resolveEndpointUrl(config);
-  if (!endpoint) {
-    return {
-      coordinates: [],
-      failures: [],
-      unavailableMessage:
-        "Aucun résolveur de coordonnées configuré pour cette instance. Les lieux restent accessibles dans la liste avec leur lien Google Maps.",
+        "Mode hors connexion : la résolution des coordonnées reprendra dès le retour du réseau.",
     };
   }
 
@@ -126,38 +297,21 @@ export async function resolvePlacesCoordinates(
 
   for (let i = 0; i < places.length; i += MAX_BATCH) {
     const chunk = places.slice(i, i + MAX_BATCH);
-    let response: Response;
+    let payload: any;
     try {
-      response = await fetch(endpoint, {
+      payload = await callMapsApi(config, "/coordinates", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ places: chunk }),
-        signal: AbortSignal.timeout(35000),
-        cache: "no-store",
-        credentials: "omit",
+        body: { places: chunk },
+        token,
       });
-    } catch {
+    } catch (e: any) {
       return {
         coordinates: allCoordinates,
         failures: allFailures,
         unavailableMessage:
-          "Résolveur de coordonnées inaccessible. Les lieux importés restent enregistrés.",
-      };
-    }
-
-    let payload: any = {};
-    try {
-      payload = await response.json();
-    } catch {
-      payload = {};
-    }
-
-    if (!response.ok) {
-      const code = String(payload?.error ?? "RESOLVER_ERROR");
-      return {
-        coordinates: allCoordinates,
-        failures: allFailures,
-        unavailableMessage: resolverErrorMessage(code),
+          e instanceof Error
+            ? e.message
+            : mapsErrorMessage(String(e?.code ?? "SERVICE_UNAVAILABLE")),
       };
     }
 
@@ -171,7 +325,9 @@ export async function resolvePlacesCoordinates(
       }
     }
 
-    const rawFailures = Array.isArray(payload?.failures) ? payload.failures : [];
+    const rawFailures = Array.isArray(payload?.failures)
+      ? payload.failures
+      : [];
     for (const f of rawFailures) {
       if (typeof f?.id === "string") {
         allFailures.push({
