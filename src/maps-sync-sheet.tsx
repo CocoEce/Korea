@@ -1,19 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Data } from "./model";
 import type { MutateData } from "./data-mutation";
-import { MAPS_LISTS, type MapsImport } from "./maps-model";
+import { MAPS_LISTS, type MapsImport, type MapsPlace } from "./maps-model";
 import { readMapsFiles } from "./maps-files";
 import { applyMapsSnapshot, snapshotFingerprint } from "./maps-sync";
 import {
-  connectMaps,
-  finishPairing,
-  mapsAPI,
   mapsConfig,
-  mapsSession,
+  resolvePlacesCoordinates,
   type MapsConfiguration,
+  type ResolveProgress,
 } from "./maps-client";
 import { coordinates, saveCoordinates } from "./maps-cache";
-import { db, load } from "./store";
+import { load } from "./store";
 import { BottomSheet } from "./bottom-sheet";
 
 type Preview = {
@@ -25,10 +23,22 @@ type Preview = {
   byList: Record<string, number>;
 };
 
+type ResolutionSummary = {
+  resolved: number;
+  failed: number;
+  note?: string;
+};
+
+function extractPlaceId(place: MapsPlace): string | undefined {
+  const alias = place.aliases.find((a) => a.startsWith("place:"));
+  return alias ? alias.slice(6) : undefined;
+}
+
 export function MapsSyncSheet({
   d,
   commit,
   open,
+  unpositionedCount,
   onClose,
   onCoordinates,
   onConfig,
@@ -36,134 +46,100 @@ export function MapsSyncSheet({
   d: Data;
   commit: MutateData;
   open: boolean;
+  unpositionedCount: number;
   onClose: () => void;
   onCoordinates: () => void;
   onConfig: (c: MapsConfiguration) => void;
 }) {
   const [config, setConfig] = useState<MapsConfiguration | null>(null);
-  const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [status, setStatus] = useState<any>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [code, setCode] = useState("");
-  const refreshing = useRef(false);
-  const attempted = useRef(new Set<string>());
-
-  async function missingCoordinates(c: MapsConfiguration, token: string) {
-    const cache = await coordinates();
-    const current = await load();
-    const records = current.maps.places.filter(
-      (p) =>
-        p.lists.length > 0 &&
-        p.lat === null &&
-        !cache.some((coord) => p.aliases.includes("place:" + coord.placeId)),
-    );
-    const cids = records
-      .flatMap((r) =>
-        r.aliases
-          .filter((a) => a.startsWith("cid:"))
-          .slice(0, 1)
-          .map((a) => a.slice(4)),
-      )
-      .filter((cid) => !attempted.current.has(cid));
-    for (let i = 0; i < cids.length; i += 20) {
-      const chunk = cids.slice(i, i + 20);
-      chunk.forEach((cid) => attempted.current.add(cid));
-      const result = await mapsAPI(c, "/coordinates", { cids: chunk }, token);
-      await commit((curr) => ({
-        ...curr,
-        maps: {
-          ...curr.maps,
-          places: curr.maps.places.map((p) => {
-            const values = (result.coordinates ?? []).filter((item: any) =>
-              p.aliases.includes("cid:" + item.cid),
-            );
-            if (!values.length) return p;
-            return {
-              ...p,
-              aliases: [
-                ...new Set([
-                  ...p.aliases,
-                  ...values.map((item: any) => "place:" + item.placeId),
-                ]),
-              ],
-            };
-          }),
-        },
-      }));
-      await saveCoordinates(result.coordinates ?? []);
-      onCoordinates();
-    }
-  }
-
-  async function refreshRemote(start = false, c = config) {
-    if (!c?.enabled || refreshing.current) return;
-    refreshing.current = true;
-    try {
-      const session = await mapsSession();
-      if (!session) {
-        setConnected(false);
-        return;
-      }
-      setConnected(true);
-      const state = await mapsAPI(
-        c,
-        start ? "/sync" : "/status",
-        start ? {} : undefined,
-        session.token,
-      );
-      setStatus(state);
-      if (state.phase === "ready") {
-        const current = await load();
-        if (!current.maps.receipts.some((r) => r.id === state.receipt)) {
-          const result = await mapsAPI(
-            c,
-            "/snapshot",
-            undefined,
-            session.token,
-          );
-          if (result.snapshot) {
-            const fingerprint = await snapshotFingerprint(result.snapshot);
-            await commit((curr) =>
-              applyMapsSnapshot(
-                curr,
-                { ...result.snapshot, generation: curr.maps.generation + 1 },
-                fingerprint,
-              ),
-            );
-          }
-        }
-        await missingCoordinates(c, session.token);
-      }
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "Synchronisation Google indisponible",
-      );
-    } finally {
-      refreshing.current = false;
-    }
-  }
+  const [progress, setProgress] = useState<ResolveProgress | null>(null);
+  const [summary, setSummary] = useState<ResolutionSummary | null>(null);
 
   useEffect(() => {
     let active = true;
     mapsConfig()
-      .then(async (c) => {
+      .then((c) => {
         if (!active) return;
         setConfig(c);
         onConfig(c);
-        if (c.enabled) {
-          await finishPairing(c).catch(() => {});
-          await refreshRemote(false, c);
-        }
       })
       .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
+
+  async function resolveMissing(sourceData?: Data) {
+    const current = sourceData ?? (await load());
+    const cache = await coordinates();
+    const now = Date.now();
+    const validIds = new Set(
+      cache.filter((c) => c.expiresAt > now).map((c) => c.placeId),
+    );
+
+    const missing = current.maps.places.filter((p) => {
+      if (!p.lists.length) return false;
+      if (p.lat !== null && p.lng !== null) return false;
+      const pid = extractPlaceId(p);
+      return !(pid && validIds.has(pid));
+    });
+
+    if (!missing.length) {
+      setProgress(null);
+      setSummary({
+        resolved: 0,
+        failed: 0,
+        note: "Tous les lieux importés disposent déjà de coordonnées.",
+      });
+      return;
+    }
+
+    const requestPlaces = missing.map((p) => {
+      const pid = extractPlaceId(p);
+      return {
+        id: p.id,
+        url: p.url,
+        ...(pid ? { placeId: pid } : {}),
+      };
+    });
+
+    const result = await resolvePlacesCoordinates(
+      config,
+      requestPlaces,
+      setProgress,
+    );
+
+    if (result.coordinates.length) {
+      await saveCoordinates(result.coordinates);
+      const byRecordId = new Map(
+        result.coordinates.map((c) => [c.id, c.placeId]),
+      );
+      await commit((curr) => ({
+        ...curr,
+        maps: {
+          ...curr.maps,
+          places: curr.maps.places.map((p) => {
+            const placeId = byRecordId.get(p.id);
+            if (!placeId) return p;
+            const alias = "place:" + placeId;
+            if (p.aliases.includes(alias)) return p;
+            return { ...p, aliases: [...p.aliases, alias] };
+          }),
+        },
+      }));
+      onCoordinates();
+    }
+
+    setProgress(null);
+    setSummary({
+      resolved: result.coordinates.length,
+      failed: result.failures.length,
+      note: result.unavailableMessage,
+    });
+  }
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -181,23 +157,25 @@ export function MapsSyncSheet({
 
   return (
     <BottomSheet
-      title="Actualiser mes listes Google Maps"
+      title="Importer mes listes Google Maps"
       onClose={() => {
+        if (busy) return;
         setPreview(null);
         setError("");
+        setSummary(null);
         onClose();
       }}
     >
       <div className="maps-sheet">
         <p>
           Importe tes listes <strong>Gnouf</strong> et{" "}
-          <strong>Gnouf à faire</strong> depuis un export Google (archive{" "}
-          <code>.zip</code> Google Takeout / Data Portability, ou fichiers{" "}
-          <code>Gnouf.csv</code> et <code>Gnouf à faire.csv</code>).
+          <strong>Gnouf à faire</strong> depuis un export Google Takeout ou Data
+          Portability (archive <code>.zip</code> ou fichiers{" "}
+          <code>Gnouf.csv</code> / <code>Gnouf à faire.csv</code>).
         </p>
         <p className="maps-hint">
           Les nouveaux lieux sont ajoutés sans effacer les précédents ni créer
-          de doublons.
+          de doublons. Les coordonnées manquantes sont résolues automatiquement.
         </p>
 
         {error && <p role="alert">{error}</p>}
@@ -214,6 +192,7 @@ export function MapsSyncSheet({
               const files = Array.from(e.target.files ?? []);
               e.target.value = "";
               if (!files.length) return;
+              setSummary(null);
               void run(async () => {
                 const snapshot = await readMapsFiles(
                   files,
@@ -237,8 +216,8 @@ export function MapsSyncSheet({
         {preview && (
           <section className="maps-preview">
             <p>
-              <strong>Aperçu de l’actualisation :</strong> {preview.added}{" "}
-              nouveau(x), {preview.updated} déjà présent(s)
+              <strong>Aperçu de l’import :</strong> {preview.added} nouveau(x),{" "}
+              {preview.updated} déjà présent(s)
               {preview.duplicates > 0
                 ? `, ${preview.duplicates} doublon(s) ignoré(s)`
                 : ""}
@@ -257,22 +236,24 @@ export function MapsSyncSheet({
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
-                    await commit((curr) =>
-                      applyMapsSnapshot(
+                    let saved: Data | undefined;
+                    await commit((curr) => {
+                      saved = applyMapsSnapshot(
                         curr,
                         {
                           ...preview.snapshot,
                           generation: curr.maps.generation + 1,
                         },
                         preview.fingerprint,
-                      ),
-                    );
+                      );
+                      return saved;
+                    });
                     setPreview(null);
-                    onClose();
+                    await resolveMissing(saved);
                   })
                 }
               >
-                Importer ces lieux
+                Importer et positionner
               </button>
               <button
                 className="soft-button"
@@ -285,58 +266,58 @@ export function MapsSyncSheet({
           </section>
         )}
 
-        {config?.enabled && (
-          <section className="maps-remote-box">
-            <h3>Synchronisation automatique Google</h3>
-            {!connected ? (
-              <>
-                <label>
-                  Code de connexion
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                  />
-                </label>
-                <button
-                  className="cta"
-                  disabled={busy || !code}
-                  onClick={() => void run(() => connectMaps(config, code))}
-                >
-                  Connecter avec Google
-                </button>
-              </>
-            ) : (
-              <div className="maps-sheet-actions">
-                <button
-                  className="cta"
-                  disabled={busy}
-                  onClick={() => void run(() => refreshRemote(true))}
-                >
-                  Lancer une synchronisation
-                </button>
-                <button
-                  className="soft-button"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      const session = await mapsSession();
-                      await mapsAPI(config, "/disconnect", {}, session?.token);
-                      await db.table("integrations").clear();
-                      setConnected(false);
-                      setStatus(null);
-                    })
-                  }
-                >
-                  Déconnecter
-                </button>
-              </div>
-            )}
-            {status?.phase && (
-              <small>État serveur : {String(status.phase)}</small>
-            )}
+        {progress && (
+          <section className="maps-progress" aria-live="polite">
+            <p>
+              Positionnement des lieux : {progress.done} / {progress.total} (
+              {progress.resolved} trouvé{progress.resolved > 1 ? "s" : ""})
+            </p>
+            <progress value={progress.done} max={progress.total} />
           </section>
+        )}
+
+        {summary && (
+          <section className="maps-summary" role="status">
+            {summary.resolved > 0 && (
+              <p>
+                <strong>
+                  {summary.resolved} lieu{summary.resolved > 1 ? "x" : ""}{" "}
+                  positionné{summary.resolved > 1 ? "s" : ""} sur la carte.
+                </strong>
+              </p>
+            )}
+            {summary.failed > 0 && (
+              <p>
+                {summary.failed} lieu{summary.failed > 1 ? "x" : ""} introuvable
+                {summary.failed > 1 ? "s" : ""} dans Google Maps (conservé
+                {summary.failed > 1 ? "s" : ""} dans la liste avec lien direct).
+              </p>
+            )}
+            {summary.note && <p>{summary.note}</p>}
+            <button
+              type="button"
+              className="cta"
+              onClick={() => {
+                setSummary(null);
+                onClose();
+              }}
+            >
+              Voir la carte
+            </button>
+          </section>
+        )}
+
+        {!preview && !progress && unpositionedCount > 0 && (
+          <button
+            type="button"
+            className="soft-button"
+            disabled={busy}
+            onClick={() => void run(() => resolveMissing())}
+          >
+            Résoudre les {unpositionedCount} position
+            {unpositionedCount > 1 ? "s" : ""} manquante
+            {unpositionedCount > 1 ? "s" : ""}
+          </button>
         )}
 
         {d.maps.lastSuccessAt && (

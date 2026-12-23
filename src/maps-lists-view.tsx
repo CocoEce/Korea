@@ -96,6 +96,14 @@ export function MapsListsView({
     [listPlaces, cached, activeMeta.color],
   );
 
+  const totalUnpositioned = useMemo(
+    () =>
+      d.maps.places.filter(
+        (p) => p.lists.length > 0 && !resolvePosition(p, cached, now),
+      ).length,
+    [d.maps.places, cached],
+  );
+
   const unpositionedCount = listPlaces.length - positioned.length;
   const selectedPlace = listPlaces.find((p) => p.id === selectedPlaceId) ?? null;
 
@@ -242,11 +250,20 @@ export function MapsListsView({
       ) : (
         <>
           {unpositionedCount > 0 && (
-            <p className="maps-unpositioned-note" role="status">
-              {unpositionedCount} lieu{unpositionedCount > 1 ? "x" : ""} de «{" "}
-              {activeMeta.name} » sans coordonnées GPS dans l’export — ouvre-les
-              directement dans Google Maps ci-dessous.
-            </p>
+            <div className="maps-unpositioned-bar" role="status">
+              <p className="maps-unpositioned-note">
+                {unpositionedCount} lieu{unpositionedCount > 1 ? "x" : ""} de «{" "}
+                {activeMeta.name} » sans coordonnées GPS — accessible
+                {unpositionedCount > 1 ? "s" : ""} ci-dessous.
+              </p>
+              <button
+                type="button"
+                className="soft-button"
+                onClick={() => setSyncOpen(true)}
+              >
+                Positionner
+              </button>
+            </div>
           )}
           <details className="extra-details" open={positioned.length === 0}>
             <summary>
@@ -280,6 +297,7 @@ export function MapsListsView({
         d={d}
         commit={commit}
         open={syncOpen}
+        unpositionedCount={totalUnpositioned}
         onClose={() => setSyncOpen(false)}
         onCoordinates={reloadCoordinates}
         onConfig={setConfig}

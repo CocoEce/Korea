@@ -152,10 +152,41 @@
   line-height: 1.45;
 }
 
+.maps-unpositioned-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.maps-unpositioned-bar .soft-button {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
 .maps-unpositioned-note {
   font-size: 13px;
   color: #5b7267;
-  margin: 8px 0;
+  margin: 0;
+}
+
+.maps-progress,
+.maps-summary {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #edf4ef;
+  border: 1px solid #cce0d2;
+}
+
+.maps-progress progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #134a48;
 }
 
 .maps-simple-list {

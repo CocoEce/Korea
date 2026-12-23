@@ -24,6 +24,9 @@ test("Carte Google Maps : Gnouf par défaut, sélecteur Gnouf à faire, marqueur
   page: p,
 }) => {
   await mockTiles(p);
+  await p.route("**/api/maps/resolve-coordinates", (r) =>
+    r.fulfill({ status: 503, json: { error: "RESOLVER_KEY_MISSING" } }),
+  );
   await p.goto(origin);
   await nav(p, "Carte");
 
@@ -67,8 +70,9 @@ test("Carte Google Maps : Gnouf par défaut, sélecteur Gnouf à faire, marqueur
 
   await expect(p.locator(".maps-preview")).toContainText("3 nouveau(x)");
   await p
-    .getByRole("button", { name: "Importer ces lieux", exact: true })
+    .getByRole("button", { name: "Importer et positionner", exact: true })
     .click();
+  await p.getByRole("button", { name: "Voir la carte", exact: true }).click();
 
   // Vérifie les compteurs des deux onglets
   await expect(p.getByRole("tab", { name: /Gnouf 2/ })).toHaveAttribute(
@@ -128,8 +132,9 @@ test("Carte Google Maps : Gnouf par défaut, sélecteur Gnouf à faire, marqueur
     ]);
   await expect(p.locator(".maps-preview")).toContainText("1 nouveau(x)");
   await p
-    .getByRole("button", { name: "Importer ces lieux", exact: true })
+    .getByRole("button", { name: "Importer et positionner", exact: true })
     .click();
+  await p.getByRole("button", { name: "Voir la carte", exact: true }).click();
 
   await expect(p.getByRole("tab", { name: /Gnouf 3/ })).toBeVisible();
   await expect(p.getByRole("tab", { name: /Gnouf à faire 1/ })).toBeVisible();
@@ -138,10 +143,35 @@ test("Carte Google Maps : Gnouf par défaut, sélecteur Gnouf à faire, marqueur
   expect(d.geoEvents).toHaveLength(0);
 });
 
-test("Cache temporaire Places et jetons exclus des sauvegardes ZIP", async ({
+test("Résolution automatique URL → Place ID → Coordonnées à l'import et exclusion des ZIP", async ({
   page: p,
 }) => {
   await mockTiles(p);
+  let resolverCalls = 0;
+  await p.route("**/api/maps/resolve-coordinates", async (r) => {
+    resolverCalls++;
+    const body = r.request().postDataJSON();
+    const now = Date.now();
+    const coordinates = [];
+    const failures = [];
+    for (const item of body.places) {
+      if (item.url.includes("cid=5001")) {
+        coordinates.push({
+          id: item.id,
+          placeId: "ChIJNamsanMock",
+          lat: 37.551169,
+          lng: 126.988227,
+          acquiredAt: now,
+          expiresAt: now + 7 * 86400000,
+          attribution: [],
+        });
+      } else {
+        failures.push({ id: item.id, error: "PLACE_ID_UNRESOLVED" });
+      }
+    }
+    await r.fulfill({ status: 200, json: { coordinates, failures } });
+  });
+
   await p.goto(origin);
   await nav(p, "Carte");
   await p.getByRole("button", { name: "Actualiser", exact: true }).click();
@@ -152,31 +182,36 @@ test("Cache temporaire Places et jetons exclus des sauvegardes ZIP", async ({
         name: "Gnouf.csv",
         mimeType: "text/csv",
         buffer: Buffer.from(
-          "Title,URL\nTour Namsan,https://www.google.com/maps/place/?query_place_id=ChIJTestPlaceId123\n",
+          [
+            "Title,URL",
+            "Tour Namsan,https://www.google.com/maps?cid=5001",
+            "Lieu introuvable,https://www.google.com/maps?cid=5002",
+          ].join("\n"),
         ),
       },
     ]);
   await p
-    .getByRole("button", { name: "Importer ces lieux", exact: true })
+    .getByRole("button", { name: "Importer et positionner", exact: true })
     .click();
 
-  // Injection de coordonnées temporaires dans le cache Dexie (simulant un enrichissement Places)
-  await p.evaluate(async () => {
-    const { db } = await import("/src/store.ts");
-    await db
-      .table("integrations")
-      .put({ token: "secret-device-token" }, "maps-session");
-    await db.table("coordinates").put({
-      placeId: "ChIJTestPlaceId123",
-      lat: 37.551169,
-      lng: 126.988227,
-      acquiredAt: Date.now(),
-      expiresAt: Date.now() + 86400000,
-      attribution: [],
-    });
-  });
+  await expect(p.locator(".maps-summary")).toContainText(
+    "1 lieu positionné sur la carte",
+  );
+  await expect(p.locator(".maps-summary")).toContainText(
+    "1 lieu introuvable dans Google Maps",
+  );
+  await p.getByRole("button", { name: "Voir la carte", exact: true }).click();
 
-  // Vérifier que l'export ZIP ne contient ni le token ni les coordonnées temporaires Places
+  expect(resolverCalls).toBe(1);
+  await expect(
+    p.locator(".maps-lists-view .leaflet-interactive"),
+  ).toHaveCount(1);
+  await p.locator(".maps-lists-view .leaflet-interactive").first().click();
+  await expect(
+    p.locator(".maps-selected-card").getByRole("heading", { name: "Tour Namsan" }),
+  ).toBeVisible();
+
+  // Vérifier que les coordonnées temporaires Places sont absentes de la sauvegarde ZIP permanente
   await p.locator(".gear").click();
   const download = p.waitForEvent("download");
   await p
@@ -190,9 +225,8 @@ test("Cache temporaire Places et jetons exclus des sauvegardes ZIP", async ({
     .find((e) => e.filename === "gnouf.json")
     .getData(new TextWriter());
   await reader.close();
-  expect(json).not.toContain("secret-device-token");
   expect(json).not.toContain("37.551169");
-  expect(JSON.parse(json).maps.places).toHaveLength(1);
+  expect(JSON.parse(json).maps.places).toHaveLength(2);
 });
 
 test("PWA hors connexion : import CSV et listes préservés après rechargement", async ({
@@ -220,8 +254,9 @@ test("PWA hors connexion : import CSV et listes préservés après rechargement"
       },
     ]);
   await p
-    .getByRole("button", { name: "Importer ces lieux", exact: true })
+    .getByRole("button", { name: "Importer et positionner", exact: true })
     .click();
+  await p.getByRole("button", { name: "Voir la carte", exact: true }).click();
   await expect(p.getByRole("tab", { name: /Gnouf 1/ })).toBeVisible();
 
   await p.reload();
