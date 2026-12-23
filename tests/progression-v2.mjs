@@ -39,7 +39,7 @@ test("Migration : soldes, journal, ordinaux, corbeille et avatars inchangés, de
     d = migrate(raw);
   assert.equal(total(d), 258);
   assert.equal(d.rulesVersion, 2);
-  assert.equal(d.schema, 6);
+  assert.equal(d.schema, 7);
   assert.deepEqual(d.events, raw.events);
   assert.deepEqual(d.avatarChoices, raw.avatarChoices);
   assert.deepEqual(

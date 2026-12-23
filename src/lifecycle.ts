@@ -85,9 +85,50 @@ export function recordTransition(
           ? "restoration"
           : "realization",
       );
-  const geoEvents = [...prev.geoEvents];
+  const converted = new Set(
+    next.places
+      .filter(
+        (p) =>
+          p.source === "google-maps" &&
+          prev.places.some(
+            (old) => old.id === p.id && old.source !== "google-maps",
+          ),
+      )
+      .map((p) => p.id),
+  );
+  const geoEvents = prev.geoEvents.map((e) =>
+    converted.has(e.place) && !e.source
+      ? { ...e, source: "manual" as const }
+      : e,
+  );
   for (const p of next.places) {
     const before = prev.places.find((x) => x.id === p.id);
+    if (
+      converted.has(p.id) &&
+      before?.discoveredAt !== undefined &&
+      before.deletedAt === undefined
+    ) {
+      for (const [delta, source, action] of [
+        [-(before.geoXP ?? 0), "manual", "correction"],
+        [
+          p.deletedAt === undefined ? (p.geoXP ?? 0) : 0,
+          "google-maps",
+          "discovery",
+        ],
+      ] as const) {
+        if (delta)
+          geoEvents.push({
+            id: `geo-${prev.revision + 1}-${geoEvents.length}`,
+            sequence: events.length + geoEvents.length,
+            place: p.id,
+            at,
+            delta,
+            source,
+            action,
+          });
+      }
+      continue;
+    }
     const delta =
       (p.discoveredAt !== undefined && p.deletedAt === undefined
         ? (p.geoXP ?? 0)
@@ -103,6 +144,7 @@ export function recordTransition(
         id: `geo-${prev.revision + 1}-${geoEvents.length}`,
         sequence: events.length + geoEvents.length,
         place: p.id,
+        source: p.source === "google-maps" ? "google-maps" : "manual",
         at,
         delta,
         action:

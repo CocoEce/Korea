@@ -26,6 +26,14 @@ db.version(6)
       await tx.table("app").put(upgradedState(raw), "main");
     }
   });
+db.version(7).stores({
+  app: "",
+  images: "",
+  staging: "",
+  snapshots: "id,at",
+  integrations: "",
+  coordinates: "placeId,expiresAt",
+});
 export const app = db.table<Data, string>("app"),
   images = db.table<Blob | ArrayBuffer, string>("images");
 export async function image(id: string) {
@@ -85,11 +93,13 @@ export async function persist(
   d: Data,
   added = new Map<string, Blob>(),
   replace = false,
+  recoveryLabel?: string,
 ) {
   d.revision = prev.revision + 1;
   State.parse(d);
   const keep = new Set(ids(d));
   await db.transaction("rw", app, images, db.table("snapshots"), async () => {
+    if (recoveryLabel) await snapshotBefore(prev, recoveryLabel);
     for (const point of await db.table<RecoveryPoint>("snapshots").toArray())
       for (const id of point.ids) keep.add(id);
     const actual = await app.get("main");

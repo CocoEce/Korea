@@ -1,0 +1,17 @@
+{
+  "projectId": "gnouf-in-korea",
+  "projectNumber": "1072095341793",
+  "regionProposed": "europe-west1",
+  "activationApproved": false,
+  "oauthProductionApproved": false,
+  "paidMapsCallsApproved": false,
+  "service": {"name":"gnouf-maps","minInstances":0,"maxInstances":1,"memoryMiB":512,"cpu":1,"concurrency":4,"requestTimeoutSeconds":60},
+  "scheduler": {"name":"gnouf-maps-tick","schedule":"*/15 * * * *","timeZone":"Etc/UTC","path":"/internal/tick","authentication":"OIDC, exact service audience and scheduler account"},
+  "storage": {"database":"(default)","collection":"gnoufMaps","locationProposed":"europe-west1","clientAccess":"deny","contents":"connection/job metadata and current selected Google identities; no game photos, ratings, memories or XP"},
+  "secrets": ["gnouf-maps-oauth","gnouf-maps-key","gnouf-maps-refresh","gnouf-maps-invite"],
+  "roles": {"runtimeProject":["roles/datastore.user"],"runtimeOnFourSecrets":["roles/secretmanager.secretAccessor"],"runtimeOnRefreshSecretOnly":["roles/secretmanager.secretVersionManager"],"scheduler":"OIDC accepted only for its configured service-account email"},
+  "requiredAPIsToReview": ["run.googleapis.com","firestore.googleapis.com","secretmanager.googleapis.com","cloudscheduler.googleapis.com","cloudbuild.googleapis.com","artifactregistry.googleapis.com","storage.googleapis.com","iam.googleapis.com","dataportability.googleapis.com","maps-backend.googleapis.com","places.googleapis.com","mapstools.googleapis.com"],
+  "applicationLimits": {"minimumExportIntervalSeconds":86460,"detailsPerDay":250,"detailsPerMonth":2000,"resolutionBatchSize":20,"archiveCompressedMiB":50,"selectedCSVDecodedMiB":12},
+  "browserMapQuotaProposal": "100 loads/day where available; verify the exact metric in the project before applying",
+  "billing": "Expected low-volume use within available quotas; zero bill is not guaranteed. Build, image storage, logs and transfers are separate. No activation performed."
+}

@@ -7,6 +7,11 @@ import { fold, similar } from "./search";
 import { TagsInput, CoverPicker } from "./metadata";
 import { resize } from "./store";
 import { GeoCanvas } from "./geo-canvas";
+import { GoogleCanvas } from "./google-canvas";
+import { MapsConnection } from "./maps-connection";
+import { coordinates, type Coordinates } from "./maps-cache";
+import type { MapsConfiguration } from "./maps-client";
+import "./maps.css";
 export function MapView({
   d,
   commit,
@@ -24,7 +29,9 @@ export function MapView({
   onDirty?: (dirty: boolean) => void;
   onQuest: (id: string) => void;
 }) {
-  const [mode, M] = useState<"list" | "map">("list"),
+  const [mode, M] = useState<"list" | "map">(
+      d.maps.records.length ? "map" : "list",
+    ),
     [query, Q] = useState(""),
     [kind, K] = useState(""),
     [filter, F] = useState(""),
@@ -40,6 +47,26 @@ export function MapView({
     [error, ErrorSet] = useState("");
   const blobs = useRef(new Map<string, Blob>()),
     dirty = useRef(false);
+  const [cached, Cache] = useState<Coordinates[]>([]),
+    [config, Config] = useState<MapsConfiguration | null>(null),
+    [listFilter, ListFilter] = useState("");
+  const importedBefore = useRef(!!d.maps.records.length);
+  useEffect(() => {
+    if (!importedBefore.current && d.maps.records.length) {
+      importedBefore.current = true;
+      M("map");
+    }
+  }, [d.maps.records.length]);
+  const reloadCoordinates = () => {
+    void coordinates()
+      .then(Cache)
+      .catch(() => Cache([]));
+  };
+  useEffect(() => {
+    reloadCoordinates();
+    const timer = setInterval(reloadCoordinates, 60000);
+    return () => clearInterval(timer);
+  }, []);
   useEffect(() => {
     if (requestId) {
       if (
@@ -73,6 +100,10 @@ export function MapView({
     .filter(
       (p) =>
         p.deletedAt === undefined &&
+        (!listFilter ||
+          d.maps.records.some(
+            (r) => r.place === p.id && r.lists.includes(listFilter),
+          )) &&
         (!country || fold(p.country) === fold(country)) &&
         (!town ||
           fold(
@@ -177,10 +208,38 @@ export function MapView({
     <>
       <div className="title">
         <h1>Carte</h1>
-        <button className="soft-button" onClick={() => start()}>
-          Ajouter un lieu
-        </button>
+        {!d.maps.records.length && (
+          <button className="soft-button" onClick={() => start()}>
+            Ajouter un lieu
+          </button>
+        )}
       </div>
+      {!edit && (
+        <MapsConnection
+          d={d}
+          commit={commit}
+          onCoordinates={reloadCoordinates}
+          onConfig={Config}
+        />
+      )}
+      {!!d.maps.records.length && !edit && (
+        <small>
+          {
+            items.filter(
+              (p) =>
+                p.lat === null &&
+                !cached.some(
+                  (c) =>
+                    c.expiresAt > Date.now() &&
+                    d.maps.records
+                      .find((r) => r.place === p.id)
+                      ?.aliases.includes("place:" + c.placeId),
+                ),
+            ).length
+          }{" "}
+          lieu(x) sans coordonnées · aucune position inventée
+        </small>
+      )}
       {error && !edit && <p role="alert">{error}</p>}
       <div className="filters">
         <button
@@ -196,6 +255,25 @@ export function MapView({
       {!edit && (
         <details className="extra-details">
           <summary>Rechercher et filtrer</summary>
+          {!!d.maps.lists.length && (
+            <label>
+              Liste Google Maps
+              <select
+                aria-label="Liste Google Maps"
+                value={listFilter}
+                onChange={(e) => ListFilter(e.target.value)}
+              >
+                <option value="">Tous les lieux</option>
+                {d.maps.lists
+                  .filter((l) => l.connected && l.id === "maps-gnouf")
+                  .map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
           <input
             aria-label="Rechercher un lieu"
             type="search"
@@ -304,49 +382,74 @@ export function MapView({
           </button>
         </details>
       )}
-      {mode === "map" && active && (
-        <GeoCanvas
-          points={[
-            ...items
-              .filter((p) => p.lat !== null && p.lng !== null)
-              .map((p) => ({
-                id: p.id,
-                name: p.name,
-                lat: p.lat!,
-                lng: p.lng!,
-              })),
-            ...quests.map((q) => ({
-              id: q.id,
-              name: q.name,
-              lat: q.lat!,
-              lng: q.lng!,
-            })),
-            ...(edit?.lat != null && edit.lng != null
-              ? [
-                  {
-                    id: "draft-pin",
-                    name: edit.name || "Repère à enregistrer",
-                    lat: edit.lat,
-                    lng: edit.lng,
-                  },
-                ]
-              : []),
-          ]}
-          onSelect={(id) => {
-            if (d.quests.some((q) => q.id === id)) onQuest(id);
-            else if (id !== "draft-pin") S(id);
-          }}
-          onPick={
-            edit
-              ? (lat, lng) =>
-                  update({
-                    ...edit,
-                    lat: +lat.toFixed(6),
-                    lng: +lng.toFixed(6),
-                  })
-              : undefined
-          }
+      {mode === "map" &&
+      active &&
+      config?.enabled &&
+      config.browserKey &&
+      !edit ? (
+        <GoogleCanvas
+          config={config}
+          points={items.flatMap((p) => {
+            if (p.lat !== null && p.lng !== null)
+              return [{ id: p.id, name: p.name, lat: p.lat, lng: p.lng }];
+            const record = d.maps.records.find((r) => r.place === p.id),
+              c = cached.find(
+                (c) =>
+                  c.expiresAt > Date.now() &&
+                  record?.aliases.includes("place:" + c.placeId),
+              );
+            return c
+              ? [{ id: p.id, name: p.name, lat: c.lat, lng: c.lng }]
+              : [];
+          })}
+          onSelect={S}
         />
+      ) : (
+        mode === "map" &&
+        active && (
+          <GeoCanvas
+            points={[
+              ...items
+                .filter((p) => p.lat !== null && p.lng !== null)
+                .map((p) => ({
+                  id: p.id,
+                  name: p.name,
+                  lat: p.lat!,
+                  lng: p.lng!,
+                })),
+              ...quests.map((q) => ({
+                id: q.id,
+                name: q.name,
+                lat: q.lat!,
+                lng: q.lng!,
+              })),
+              ...(edit?.lat != null && edit.lng != null
+                ? [
+                    {
+                      id: "draft-pin",
+                      name: edit.name || "Repère à enregistrer",
+                      lat: edit.lat,
+                      lng: edit.lng,
+                    },
+                  ]
+                : []),
+            ]}
+            onSelect={(id) => {
+              if (d.quests.some((q) => q.id === id)) onQuest(id);
+              else if (id !== "draft-pin") S(id);
+            }}
+            onPick={
+              edit
+                ? (lat, lng) =>
+                    update({
+                      ...edit,
+                      lat: +lat.toFixed(6),
+                      lng: +lng.toFixed(6),
+                    })
+                : undefined
+            }
+          />
+        )
       )}
       {edit ? (
         <form
@@ -649,10 +752,41 @@ export function MapView({
               .join(" · ")}
           </p>
           <p>{p.note}</p>
+          {d.maps.records.find((r) => r.place === p.id)?.sourceNote && (
+            <p>
+              Note importée de Google Maps :{" "}
+              {d.maps.records.find((r) => r.place === p.id)?.sourceNote}
+            </p>
+          )}
           <p>
             Note personnelle :{" "}
             {p.rating === null ? "non renseignée" : p.rating + "/20"}
           </p>
+          {p.source === "google-maps" && (
+            <label>
+              Évaluer ce lieu sur 20
+              <input
+                type="number"
+                min="0"
+                max="20"
+                value={p.rating ?? ""}
+                onChange={(e) => {
+                  const value =
+                    e.target.value === "" ? null : Number(e.target.value);
+                  if (
+                    value === null ||
+                    (Number.isInteger(value) && value >= 0 && value <= 20)
+                  )
+                    void act((current) => ({
+                      ...current,
+                      places: current.places.map((place) =>
+                        place.id === p.id ? { ...place, rating: value } : place,
+                      ),
+                    }));
+                }}
+              />
+            </label>
+          )}
           {p.kind !== "address" && (
             <p>
               Moyenne des expériences associées :{" "}
@@ -701,7 +835,10 @@ export function MapView({
             </button>
           ) : (
             <p>
-              Découvert manuellement · {p.geoXP ?? 0} XP ·{" "}
+              {p.source === "google-maps"
+                ? "Collection Google Maps"
+                : "Découvert manuellement"}{" "}
+              · {p.geoXP ?? 0} XP ·{" "}
               {p.day ?? new Date(p.discoveredAt).toLocaleDateString("fr")}
             </p>
           )}
@@ -752,10 +889,12 @@ export function MapView({
               Itinéraire Google Maps
             </a>
           </div>
-          <small>
-            Pour l’ajouter à une liste Google Maps, utilise « Enregistrer » dans
-            Google Maps. Aucune synchronisation automatique.
-          </small>
+          {p.source !== "google-maps" && (
+            <small>
+              Pour l’ajouter à une liste Google Maps, utilise « Enregistrer »
+              dans Google Maps. Aucune synchronisation automatique.
+            </small>
+          )}
           <div className="photos">
             {p.photos.map((id) => (
               <Photo key={id} id={id} />
@@ -767,26 +906,28 @@ export function MapView({
               {d.quests.find((q) => q.id === v.q)?.name} · {v.day}
             </button>
           ))}
-          <button
-            className="danger-button"
-            onClick={() => {
-              if (
-                confirm(
-                  "Déplacer ce lieu dans la corbeille ? Ses associations et photos seront conservées, ses XP géographiques retirés.",
-                )
-              ) {
-                act((d) => ({
-                  ...d,
-                  places: d.places.map((x) =>
-                    x.id === p.id ? { ...x, deletedAt: Date.now() } : x,
-                  ),
-                }));
-                S("");
-              }
-            }}
-          >
-            Supprimer le lieu
-          </button>
+          {p.source !== "google-maps" && (
+            <button
+              className="danger-button"
+              onClick={() => {
+                if (
+                  confirm(
+                    "Déplacer ce lieu dans la corbeille ? Ses associations et photos seront conservées, ses XP géographiques retirés.",
+                  )
+                ) {
+                  act((d) => ({
+                    ...d,
+                    places: d.places.map((x) =>
+                      x.id === p.id ? { ...x, deletedAt: Date.now() } : x,
+                    ),
+                  }));
+                  S("");
+                }
+              }}
+            >
+              Supprimer le lieu
+            </button>
+          )}
         </section>
       ) : (
         <div className="place-list">

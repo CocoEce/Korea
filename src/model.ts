@@ -4,6 +4,7 @@ import { GAME, LEGACY_GAME } from "./game-config.ts";
 import { oldXP, bonus, xp, ledger, total, visitXP, coefficient } from "./xp.ts";
 export * from "./xp.ts";
 import { z } from "zod";
+import { MapsState, emptyMaps } from "./maps-model.ts";
 export const cats = [
   "Gastronomie",
   "Culture",
@@ -121,9 +122,10 @@ export const State = z
   .object({
     format: z.literal(1),
     schema: z
-      .union([z.literal(4), z.literal(5), z.literal(6)])
+      .union([z.literal(4), z.literal(5), z.literal(6), z.literal(7)])
       .default(5)
-      .transform(() => 6 as const),
+      .transform(() => 7 as const),
+    maps: MapsState.default(emptyMaps),
     rulesVersion: z.union([z.literal(1), z.literal(2)]).default(1),
     selectedAvatarId: id.optional(),
     pendingEvolutions: z
@@ -156,6 +158,7 @@ export const State = z
         z.object({
           id,
           place: id,
+          source: z.enum(["manual", "google-maps"]).optional(),
           sequence: z.int().nonnegative().optional(),
           at: z.number(),
           delta: z.int(),
@@ -273,6 +276,14 @@ export const State = z
     const places = new Map(d.places.map((p) => [p.id, p]));
     return (
       places.size === d.places.length &&
+      new Set(d.maps.lists.map((l) => l.id)).size === d.maps.lists.length &&
+      new Set(d.maps.records.map((r) => r.place)).size ===
+        d.maps.records.length &&
+      d.maps.records.every(
+        (r) =>
+          places.get(r.place)?.source === "google-maps" &&
+          r.lists.every((id) => d.maps.lists.some((l) => l.id === id)),
+      ) &&
       new Set(d.avatarChoices.map((c) => c.level)).size ===
         d.avatarChoices.length &&
       new Set(d.events.flatMap((e) => (e.id ? [e.id] : []))).size ===
@@ -332,7 +343,8 @@ export type Data = z.infer<typeof State>;
 export function blank(): Data {
   return {
     format: 1,
-    schema: 6,
+    schema: 7,
+    maps: emptyMaps(),
     rulesVersion: 2,
     pendingEvolutions: [],
     avatarChoices: [],

@@ -441,7 +441,15 @@ function App({ start }: { start: Data }) {
         next.exports[0]?.id !== prev.exports[0]?.id ? 0 : next.since || now,
     };
     next = replace ? ledger(next, now) : recordTransition(prev, next, now);
-    await persist(prev, next, added, replace);
+    await persist(
+      prev,
+      next,
+      added,
+      replace,
+      !prev.maps.receipts.length && next.maps.receipts.length
+        ? "Avant premier import Google Maps"
+        : next.maps.connectionId&&prev.maps.receipts.length&&next.maps.connectionId!==prev.maps.connectionId ? "Avant changement de connexion Google Maps" : undefined,
+    );
     const unlocked = newLiveUnlocks(prev, next, replace);
     if (replace) Evolutions([]);
     else if (unlocked.length) Evolutions((queue) => [...queue, ...unlocked]);

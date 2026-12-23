@@ -77,7 +77,11 @@ export function reconcileAvatars(
     ...d.geoEvents.map((e, i) => ({
       ...e,
       q: "",
-      c: places.get(e.place)?.source === "google-maps" ? -1 : -2,
+      c:
+        e.source === "google-maps" ||
+        (!e.source && places.get(e.place)?.source === "google-maps")
+          ? -1
+          : -2,
       order: e.sequence ?? d.events.length + i,
       key: "geo-" + e.place,
       geo: true,
