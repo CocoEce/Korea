@@ -17,7 +17,7 @@ test("Accueil Noël Mignouf : vidéo teaser visible, barre XP verrouillée, quê
   ).toBeVisible();
   const video = p.locator("video.teaser-video");
   await expect(video).toBeVisible();
-  await expect(video).toHaveAttribute("src", "./teaser-mignouf.mp4");
+  await expect(video).toHaveAttribute("src", /^\.\/teaser-mignouf\.mp4/);
 
   // 2. Barre d'XP verrouillée
   await expect(p.getByText("Progression verrouillée")).toBeVisible();

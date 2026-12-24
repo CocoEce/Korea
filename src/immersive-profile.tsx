@@ -61,7 +61,7 @@ export function ImmersiveProfile({
           <div className="teaser-video-wrap">
             <video
               className="teaser-video"
-              src="./teaser-mignouf.mp4"
+              src="./teaser-mignouf.mp4?v=noel-music"
               poster="./teaser-poster.jpg"
               controls
               playsInline
@@ -170,7 +170,7 @@ export function ImmersiveProfile({
             <div className="teaser-video-wrap">
               <video
                 className="teaser-video"
-                src="./teaser-mignouf.mp4"
+                src="./teaser-mignouf.mp4?v=noel-music"
                 poster="./teaser-poster.jpg"
                 controls
                 playsInline
