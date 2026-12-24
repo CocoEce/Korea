@@ -1,6 +1,6 @@
 const prefix = "gnouf-" + self.registration.scope + "-",
-  cache = prefix + "2ad647701bceab",
-  files = ["assets/app-DYMyQqDn.css","assets/app-xhH2o23b.js","assets/drag-measure-B_LUrSPp.js","assets/layout-fetched-C-WMF_Eo.js","assets/measure-nf-yfWsv.js","assets/zip.js-CCvws2Uz.js","avatars.json","avatars/level-01/tourisgnouf.webp","avatars/level-06/culture.webp","avatars/level-06/gastronomie.webp","avatars/level-06/snack.webp","avatars/level-06/vie-locale.webp","avatars/level-11/culture.webp","avatars/level-11/gastronomie.webp","avatars/level-11/snack.webp","avatars/level-11/vie-locale.webp","avatars/level-16/culture.webp","avatars/level-16/gastronomie.webp","avatars/level-16/snack.webp","avatars/level-16/vie-locale.webp","avatars/level-21/culture.webp","avatars/level-21/gastronomie.webp","avatars/level-21/snack.webp","avatars/level-21/vie-locale.webp","avatars/level-26/culture.webp","avatars/level-26/gastronomie.webp","avatars/level-26/snack.webp","avatars/level-26/vie-locale.webp","catalogue.json","figurine.webp","icon180.png","icon192.png","icon512.png","index.html","manifest.webmanifest"];
+  cache = prefix + "d692ab9bdc85df",
+  files = ["assets/app-C4WcZR3H.css","assets/app-XuBToY9M.js","assets/drag-measure-BxvxgyyS.js","assets/layout-fetched-xyef_wdr.js","assets/measure-M4408BIs.js","assets/zip.js-BUfbOlwK.js","avatars.json","avatars/level-01/tourisgnouf.webp","avatars/level-06/culture.webp","avatars/level-06/gastronomie.webp","avatars/level-06/snack.webp","avatars/level-06/vie-locale.webp","avatars/level-11/culture.webp","avatars/level-11/gastronomie.webp","avatars/level-11/snack.webp","avatars/level-11/vie-locale.webp","avatars/level-16/culture.webp","avatars/level-16/gastronomie.webp","avatars/level-16/snack.webp","avatars/level-16/vie-locale.webp","avatars/level-21/culture.webp","avatars/level-21/gastronomie.webp","avatars/level-21/snack.webp","avatars/level-21/vie-locale.webp","avatars/level-26/culture.webp","avatars/level-26/gastronomie.webp","avatars/level-26/snack.webp","avatars/level-26/vie-locale.webp","catalogue.json","figurine.webp","icon180.png","icon192.png","icon512.png","index.html","manifest.webmanifest","teaser-poster.jpg"];
 self.oninstall = (e) =>
   e.waitUntil(
     caches.open(cache).then((c) =>
@@ -25,7 +25,9 @@ self.onactivate = (e) =>
 self.onfetch = (e) => {
   if (
     !e.request.url.startsWith(self.registration.scope) ||
-    e.request.method !== "GET"
+    e.request.method !== "GET" ||
+    e.request.headers.has("range") ||
+    e.request.url.split("?")[0].endsWith(".mp4")
   )
     return;
   const key =
