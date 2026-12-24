@@ -116,3 +116,57 @@ test("Pipeline URL → Place ID → Place Details Essentials (8 lieux en 9 requ�
   assert.equal(result.coordinates.length, 8);
   assert.equal(result.failures.length, 0);
 });
+
+test("Erreurs clé API absente, invalide ou API non activée signalées explicitement", async () => {
+  await assert.rejects(
+    () =>
+      resolveCoordinatesBatch(
+        [{ id: "p1", url: "https://www.google.com/maps?cid=1" }],
+        { apiKey: "" },
+      ),
+    (err) => err.code === "RESOLVER_KEY_MISSING" && err.status === 503,
+  );
+
+  await assert.rejects(
+    () =>
+      resolveCoordinatesBatch(
+        [{ id: "p1", url: "https://www.google.com/maps?cid=1" }],
+        {
+          apiKey: "bad-key",
+          fetcher: async () => ({
+            ok: false,
+            status: 400,
+            json: async () => ({
+              error: {
+                status: "INVALID_ARGUMENT",
+                message: "API key not valid. Please pass a valid API key.",
+                details: [{ reason: "API_KEY_INVALID" }],
+              },
+            }),
+          }),
+        },
+      ),
+    (err) => err.code === "MAPS_API_KEY_INVALID" && err.status === 403,
+  );
+
+  await assert.rejects(
+    () =>
+      resolveCoordinatesBatch(
+        [{ id: "p1", url: "https://www.google.com/maps?cid=1" }],
+        {
+          apiKey: "restricted-key",
+          fetcher: async () => ({
+            ok: false,
+            status: 403,
+            json: async () => ({
+              error: {
+                status: "PERMISSION_DENIED",
+                details: [{ reason: "SERVICE_DISABLED" }],
+              },
+            }),
+          }),
+        },
+      ),
+    (err) => err.code === "MAPS_API_NOT_ENABLED" && err.status === 403,
+  );
+});

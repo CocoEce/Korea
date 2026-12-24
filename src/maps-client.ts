@@ -109,6 +109,10 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Plusieurs listes portent le même nom dans Google Maps. Renomme le doublon puis réessaie.",
   RESOLVER_KEY_MISSING:
     "La clé API Google Maps (Places) n’est pas encore configurée côté backend. Tes listes sont synchronisées et restent accessibles avec leurs liens Google Maps.",
+  MAPS_API_KEY_INVALID:
+    "La clé API Google Maps configurée côté backend est invalide. Vérifie MAPS_API_KEY dans .env.local.",
+  MAPS_API_NOT_ENABLED:
+    "La clé API Google Maps n’a pas accès à Maps Tools Resolution API ou Places API (New), ou possède une restriction HTTP incompatible avec les appels serveur.",
   COORDINATES_QUOTA_REACHED:
     "Le plafond de résolution de coordonnées est atteint pour aujourd’hui. Les autres lieux restent accessibles en liste.",
   MAPS_RESOLUTION_FAILED:

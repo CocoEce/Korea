@@ -214,7 +214,10 @@ test("Synchronisation OAuth simulée : Gnouf + Gnouf à faire, coordonnées, mar
   await expect(p.getByText(/Dernière synchronisation :/)).toBeVisible();
   expect(coordCalls).toBe(1);
 
-  // Marqueur sur Gnouf + fiche épurée (nom + liste + lien Google Maps)
+  // Marqueur sur Gnouf + attribution Places EEE + fiche épurée (nom + liste + lien Google Maps)
+  await expect(
+    p.getByText(/Coordonnées temporaires Google Places/),
+  ).toBeVisible();
   await expect(
     p.locator(".maps-lists-view .leaflet-interactive"),
   ).toHaveCount(1);
@@ -265,6 +268,88 @@ test("Synchronisation OAuth simulée : Gnouf + Gnouf à faire, coordonnées, mar
   await expect(p.getByRole("alert")).toContainText(/expiré/);
   expect((await state(p)).maps.places).toHaveLength(3);
   expect((await state(p)).geoEvents).toHaveLength(0);
+});
+
+test("Clé API Places invalide : erreur claire affichée et lieux synchronisés conservés", async ({
+  page: p,
+}) => {
+  await mockTiles(p);
+  const now = Date.now();
+  await p.route("**/api/maps/**", async (r) => {
+    const pathname = new URL(r.request().url()).pathname;
+    if (pathname.endsWith("/health")) {
+      return r.fulfill({
+        status: 200,
+        json: {
+          ok: true,
+          oauthConfigured: true,
+          placesConfigured: true,
+          requiresSetupCode: false,
+        },
+      });
+    }
+    if (pathname.endsWith("/status")) {
+      return r.fulfill({
+        status: 200,
+        json: {
+          phase: "ready",
+          receipt: "job-bad-key",
+          error: null,
+          nextAllowedAt: now + 86400000,
+          lastExportAt: now,
+          grantExpiresAt: now + 7 * 86400000,
+          placesConfigured: true,
+          canSync: false,
+        },
+      });
+    }
+    if (pathname.endsWith("/snapshot")) {
+      return r.fulfill({
+        status: 200,
+        json: {
+          snapshot: {
+            connectionId: "conn-1",
+            id: "job-bad-key",
+            generation: 1,
+            at: now,
+            complete: true,
+            origin: "google-export",
+            lists: [
+              {
+                id: "maps-gnouf",
+                sourceName: "Gnouf",
+                items: [
+                  {
+                    cid: "9001",
+                    name: "Café Séoul",
+                    url: "https://www.google.com/maps?cid=9001",
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      });
+    }
+    if (pathname.endsWith("/coordinates")) {
+      return r.fulfill({ status: 403, json: { error: "MAPS_API_KEY_INVALID" } });
+    }
+    return r.fulfill({ status: 404, json: { error: "NOT_FOUND" } });
+  });
+
+  await p.goto(origin);
+  await p.evaluate(async () => {
+    const { db } = await import("/src/store.ts");
+    await db
+      .table("integrations")
+      .put({ token: "mock-device-session-token-1234567890" }, "maps-session");
+  });
+  await nav(p, "Carte");
+  await expect(p.getByRole("tab", { name: /Gnouf 1/ })).toBeVisible();
+  await expect(p.locator(".maps-notice")).toContainText(/invalide/);
+  await expect(
+    p.getByRole("button", { name: "Positionner", exact: true }),
+  ).toBeVisible();
 });
 
 test("PWA hors connexion : listes déjà synchronisées consultables sans réseau", async ({

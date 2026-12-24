@@ -175,11 +175,14 @@ export function createMapsRequestHandler({
       const status =
         code === "CONNECTION_REQUIRED" || code === "GOOGLE_CONSENT_EXPIRED"
           ? 401
-          : code === "OAUTH_NOT_CONFIGURED" || code === "RESOLVER_KEY_MISSING"
-            ? 503
-            : code === "COORDINATES_QUOTA_REACHED" || code === "GOOGLE_COOLDOWN_ACTIVE"
-              ? 429
-              : 409;
+          : code === "MAPS_API_KEY_INVALID" || code === "MAPS_API_NOT_ENABLED"
+            ? 403
+            : code === "OAUTH_NOT_CONFIGURED" || code === "RESOLVER_KEY_MISSING"
+              ? 503
+              : code === "COORDINATES_QUOTA_REACHED" ||
+                  code === "GOOGLE_COOLDOWN_ACTIVE"
+                ? 429
+                : 409;
       send(status, { error: code });
       return true;
     }

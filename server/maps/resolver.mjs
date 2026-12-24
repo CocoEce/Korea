@@ -33,6 +33,37 @@ const safeHttpUrl = (raw) => {
   }
 };
 
+function classifyGoogleKeyError(status, payload) {
+  const errStatus = String(payload?.error?.status ?? "");
+  const message = String(payload?.error?.message ?? "");
+  const reasons = Array.isArray(payload?.error?.details)
+    ? payload.error.details.map((d) => String(d?.reason ?? ""))
+    : [];
+
+  if (
+    reasons.includes("API_KEY_INVALID") ||
+    /API key not valid/i.test(message)
+  ) {
+    return Object.assign(new Error("MAPS_API_KEY_INVALID"), {
+      code: "MAPS_API_KEY_INVALID",
+      status: 403,
+    });
+  }
+  if (
+    reasons.includes("SERVICE_DISABLED") ||
+    reasons.includes("API_KEY_SERVICE_BLOCKED") ||
+    reasons.includes("API_KEY_HTTP_REFERRER_BLOCKED") ||
+    errStatus === "PERMISSION_DENIED" ||
+    status === 403
+  ) {
+    return Object.assign(new Error("MAPS_API_NOT_ENABLED"), {
+      code: "MAPS_API_NOT_ENABLED",
+      status: 403,
+    });
+  }
+  return null;
+}
+
 /**
  * Résout jusqu'à 20 lieux Google Maps (URL → Place ID → coordonnées Essentials).
  * Réutilise exactement le pipeline validé du POC (8/8 lieux) sans stockage durable.
@@ -119,13 +150,15 @@ export async function resolveCoordinatesBatch(
         status: 502,
       });
     }
+    const body = await response.json().catch(() => ({}));
     if (!response.ok) {
+      const keyErr = classifyGoogleKeyError(response.status, body);
+      if (keyErr) throw keyErr;
       throw Object.assign(new Error("MAPS_RESOLUTION_FAILED"), {
         code: "MAPS_RESOLUTION_FAILED",
-        status: response.status === 403 ? 403 : 502,
+        status: 502,
       });
     }
-    const body = await response.json();
     if (
       !Array.isArray(body?.entities) ||
       body.entities.length !== toResolve.length
@@ -173,16 +206,11 @@ export async function resolveCoordinatesBatch(
       continue;
     }
 
+    const body = await response.json().catch(() => ({}));
     if (!response.ok) {
+      const keyErr = classifyGoogleKeyError(response.status, body);
+      if (keyErr) throw keyErr;
       failures.push({ id: item.id, placeId, error: "DETAILS_FAILED" });
-      continue;
-    }
-
-    let body;
-    try {
-      body = await response.json();
-    } catch {
-      failures.push({ id: item.id, placeId, error: "DETAILS_INVALID" });
       continue;
     }
 

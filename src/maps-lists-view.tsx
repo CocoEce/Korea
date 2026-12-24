@@ -301,24 +301,52 @@ export function MapsListsView({
   );
 
   const now = Date.now();
-  const positioned = useMemo(
+  const positionedWithSource = useMemo(
     () =>
       listPlaces.flatMap((p) => {
-        const pos = resolvePosition(p, cached, now);
-        return pos
+        if (p.lat !== null && p.lng !== null) {
+          return [
+            {
+              id: p.id,
+              name: p.name,
+              lat: p.lat,
+              lng: p.lng,
+              color: activeMeta.color,
+              fromPlaces: false,
+              attributions: [] as Array<{ name: string; url?: string }>,
+            },
+          ];
+        }
+        const match = cached.find(
+          (c) => c.expiresAt > now && p.aliases.includes("place:" + c.placeId),
+        );
+        return match
           ? [
               {
                 id: p.id,
                 name: p.name,
-                lat: pos.lat,
-                lng: pos.lng,
+                lat: match.lat,
+                lng: match.lng,
                 color: activeMeta.color,
+                fromPlaces: true,
+                attributions: match.attribution ?? [],
               },
             ]
           : [];
       }),
     [listPlaces, cached, activeMeta.color],
   );
+  const positioned = positionedWithSource;
+  const hasPlacesCoords = positionedWithSource.some((p) => p.fromPlaces);
+  const placesAttributions = useMemo(() => {
+    const seen = new Map<string, { name: string; url?: string }>();
+    for (const p of positionedWithSource) {
+      for (const a of p.attributions) {
+        if (a.name && !seen.has(a.name)) seen.set(a.name, a);
+      }
+    }
+    return [...seen.values()];
+  }, [positionedWithSource]);
 
   const unpositionedCount = listPlaces.length - positioned.length;
   const totalUnpositioned = useMemo(
@@ -595,6 +623,32 @@ export function MapsListsView({
               </button>
             )}
           </div>
+          {hasPlacesCoords && (
+            <small className="maps-hint">
+              Coordonnées temporaires Google Places (cache 7 j)
+              {placesAttributions.length > 0 && (
+                <>
+                  {" · "}
+                  {placesAttributions.map((a, idx) => (
+                    <span key={a.name}>
+                      {idx > 0 ? ", " : ""}
+                      {a.url ? (
+                        <a
+                          href={a.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {a.name}
+                        </a>
+                      ) : (
+                        a.name
+                      )}
+                    </span>
+                  ))}
+                </>
+              )}
+            </small>
+          )}
         </div>
       )}
 
