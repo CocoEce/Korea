@@ -125,6 +125,7 @@ export const State = z
       .default(5)
       .transform(() => 6 as const),
     rulesVersion: z.union([z.literal(1), z.literal(2)]).default(1),
+    tripStarted: z.boolean().optional(),
     selectedAvatarId: id.optional(),
     pendingEvolutions: z
       .array(
@@ -329,11 +330,19 @@ export const State = z
     );
   });
 export type Data = z.infer<typeof State>;
+export const isTripStarted = (d: Data) =>
+  d.tripStarted === true ||
+  (d.tripStarted === undefined &&
+    (d.visits.length > 0 ||
+      d.events.length > 0 ||
+      d.geoEvents.length > 0 ||
+      d.places.some((p) => p.discoveredAt !== undefined)));
 export function blank(): Data {
   return {
     format: 1,
     schema: 6,
     rulesVersion: 2,
+    tripStarted: false,
     pendingEvolutions: [],
     avatarChoices: [],
     places: [],

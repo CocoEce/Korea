@@ -25,7 +25,9 @@ self.onactivate = (e) =>
 self.onfetch = (e) => {
   if (
     !e.request.url.startsWith(self.registration.scope) ||
-    e.request.method !== "GET"
+    e.request.method !== "GET" ||
+    e.request.headers.has("range") ||
+    e.request.url.split("?")[0].endsWith(".mp4")
   )
     return;
   const key =

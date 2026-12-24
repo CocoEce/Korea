@@ -1,0 +1,25 @@
+{
+  "phase": "ready",
+  "generation": 1,
+  "grantExpiresAt": 1798675028887,
+  "sessionHash": "2ade94fd6e5689f0323cdb7b72f69ba5c3a5954dc3c9a7f362387fa6b41dbdc2",
+  "connectionId": "G6CyjJVm-l3bfTLSuSopIDIJEk44gQWfAf01ACYzI2Y",
+  "sessionExpiresAt": 1813622235821,
+  "attemptedAt": 1798070764655,
+  "nextAllowedAt": 1798157224655,
+  "job": {
+    "id": "80f6ec99-6bed-4071-bcc0-65a37152bf99",
+    "startedAt": 1798070764655,
+    "generation": 1,
+    "nextCheckAt": 1798070797296
+  },
+  "accessType": "ACCESS_TYPE_TIME_BASED",
+  "lastExportAt": 1798070782296,
+  "lastDeliveredReceipt": "80f6ec99-6bed-4071-bcc0-65a37152bf99",
+  "usage": {
+    "day": "2026-12-24",
+    "daily": 2,
+    "month": "2026-12",
+    "monthly": 2
+  }
+}

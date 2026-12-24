@@ -32,6 +32,7 @@ import {
   xp,
   level,
   total,
+  isTripStarted,
   type Data,
   type Q,
   type V,
@@ -547,6 +548,7 @@ function App({ start }: { start: Data }) {
   }, [pending, busy, tab, d]);
   const done = d.quests.filter((x) => d.visits.some((y) => y.q === x.id)),
     score = total(d),
+    tripStarted = isTripStarted(d),
     lvl = level(score);
   const everDone = (x: Q) =>
     (d.counters[x.id] ?? 0) > 0 ||
@@ -720,6 +722,16 @@ function App({ start }: { start: Data }) {
       {s}
     </option>
   ));
+  const startTrip = async () => {
+    if (
+      !confirm(
+        "Prêt à lancer ton voyage en Corée ? Cela débloquera ta barre d’XP et la réalisation des quêtes !",
+      )
+    )
+      return;
+    await mutateMemories((curr) => ({ ...curr, tripStarted: true }));
+    tell("Bon voyage en Corée ! Tes quêtes et ta barre d’XP sont débloquées.");
+  };
   const back = () => go(tab === "Édition" && known ? "Fiche" : "Quêtes");
   return (
     <main
@@ -806,6 +818,8 @@ function App({ start }: { start: Data }) {
               d={d}
               level={lvl}
               badges={badges}
+              tripStarted={tripStarted}
+              onStartTrip={startTrip}
               selectAvatar={(id) =>
                 mutateMemories((d) => selectAcquiredAvatar(d, id))
               }
@@ -824,7 +838,17 @@ function App({ start }: { start: Data }) {
             view={questView}
             change={SetQuestView}
             open={open}
-            realize={(x) => edit(x, moment(x, vs(x)))}
+            tripStarted={tripStarted}
+            onGoStart={() => go("Profil")}
+            realize={(x) => {
+              if (!tripStarted) {
+                tell(
+                  "Clique sur « Le voyage a commencé ! » sur l’accueil pour réaliser tes quêtes.",
+                );
+                return;
+              }
+              edit(x, moment(x, vs(x)));
+            }}
             bookmark={(x) =>
               mutateMemories((d) => ({ ...d, stars: toggle(d.stars, x.id) }))
             }
@@ -854,7 +878,14 @@ function App({ start }: { start: Data }) {
               <button
                 className="panel"
                 key={i}
+                disabled={i === 1 && !tripStarted}
                 onClick={() => {
+                  if (i === 1 && !tripStarted) {
+                    tell(
+                      "Clique sur « Le voyage a commencé ! » sur l’accueil pour ajouter une expérience.",
+                    );
+                    return;
+                  }
                   const x = empty(c);
                   edit(x, i ? moment(x, []) : null);
                 }}
@@ -864,7 +895,9 @@ function App({ start }: { start: Data }) {
                   <b>{s}</b>
                   <small>
                     {i
-                      ? "Une découverte déjà vécue"
+                      ? tripStarted
+                        ? "Une découverte déjà vécue"
+                        : "Débloqué dès le début du voyage"
                       : "Une idée ou une recommandation"}
                   </small>
                 </span>
@@ -904,9 +937,19 @@ function App({ start }: { start: Data }) {
               ) : (
                 <p>{q.link}</p>
               ))}
-            <button className="cta" onClick={() => edit(q, moment(q, vs(q)))}>
-              {vs(q).length ? "Ajouter un souvenir" : "Réaliser la quête"}
-            </button>
+            {tripStarted ? (
+              <button className="cta" onClick={() => edit(q, moment(q, vs(q)))}>
+                {vs(q).length ? "Ajouter un souvenir" : "Réaliser la quête"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="cta trip-locked-cta"
+                onClick={() => go("Profil")}
+              >
+                Verrouillé · Démarrer le voyage sur l’accueil
+              </button>
+            )}
             {vs(q).length > 0 && <h2>{xp(vs(q))} XP obtenus</h2>}
             {vs(q)
               .slice()

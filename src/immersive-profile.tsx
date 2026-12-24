@@ -1,5 +1,11 @@
 import { useState, type ComponentType } from "react";
-import { Award, ChartNoAxesCombined, Sparkles } from "lucide-react";
+import {
+  Award,
+  ChartNoAxesCombined,
+  PlayCircle,
+  PlaneTakeoff,
+  Sparkles,
+} from "lucide-react";
 import type { Data } from "./model";
 import { AVATARS, avatarAt } from "./avatar-config";
 import { AvatarRoom } from "./avatar-room";
@@ -12,13 +18,19 @@ export function ImmersiveProfile({
   level,
   badges,
   selectAvatar,
+  tripStarted,
+  onStartTrip,
 }: {
   d: Data;
   level: number;
   badges: Badge[];
   selectAvatar: (id: string) => Promise<void>;
+  tripStarted: boolean;
+  onStartTrip: () => Promise<void>;
 }) {
-  const [panel, P] = useState<"stamps" | "stats" | "evolutions" | null>(null);
+  const [panel, P] = useState<
+    "stamps" | "stats" | "evolutions" | "teaser" | null
+  >(null);
   const [stamp, S] = useState(-1);
   const acquired = [
     AVATARS[0],
@@ -29,13 +41,61 @@ export function ImmersiveProfile({
   ];
   const obtained = badges.filter((x) => x[2] >= x[3]).length;
   const selected = avatarAt(d.avatarChoices, level, d.selectedAvatarId);
+
   return (
     <div className="immersive-profile">
       <header className="profile-heading">
         <span>GNOUF IN KOREA</span>
-        <h1>Mon compagnon</h1>
+        <h1>{tripStarted ? "Mon compagnon" : "Joyeux Noël Mignouf !"}</h1>
       </header>
-      <AvatarRoom d={d} level={level} paused={panel !== null} />
+
+      {!tripStarted && (
+        <section
+          className="christmas-teaser-card"
+          aria-label="Vidéo de présentation Gnouf in Korea"
+        >
+          <div className="teaser-card-head">
+            <span>TEASER · TON CADEAU</span>
+            <strong>Découvre ton compagnon de Corée</strong>
+          </div>
+          <div className="teaser-video-wrap">
+            <video
+              className="teaser-video"
+              src="./teaser-mignouf.mp4"
+              poster="./teaser-poster.jpg"
+              controls
+              playsInline
+              preload="metadata"
+            />
+          </div>
+        </section>
+      )}
+
+      <AvatarRoom
+        d={d}
+        level={level}
+        paused={panel !== null}
+        locked={!tripStarted}
+      />
+
+      {!tripStarted && (
+        <section className="trip-start-card" aria-label="Démarrer le voyage">
+          <p>
+            Tes quêtes et ta barre d’XP sont prêtes pour ton départ en Corée.
+            Tu peux déjà explorer l’app et mettre tes quêtes préférées en
+            favoris !
+          </p>
+          <button
+            type="button"
+            className="cta trip-start-cta"
+            onClick={() => void onStartTrip()}
+          >
+            <PlaneTakeoff />
+            <span>Le voyage a commencé !</span>
+          </button>
+        </section>
+      )}
+
       <div className="profile-shortcuts">
         <button
           onClick={(e) => {
@@ -80,6 +140,19 @@ export function ImmersiveProfile({
           </span>
         </button>
       </div>
+
+      {tripStarted && (
+        <button
+          type="button"
+          className="teaser-replay-btn"
+          onClick={() => P("teaser")}
+          aria-haspopup="dialog"
+        >
+          <PlayCircle />
+          <span>Revoir la vidéo de présentation</span>
+        </button>
+      )}
+
       {panel && (
         <BottomSheet
           title={
@@ -87,10 +160,24 @@ export function ImmersiveProfile({
               ? "Album de tampons"
               : panel === "stats"
                 ? "Mon voyage en chiffres"
-                : "Mes évolutions"
+                : panel === "teaser"
+                  ? "Présentation de Gnouf in Korea"
+                  : "Mes évolutions"
           }
           onClose={() => P(null)}
         >
+          {panel === "teaser" && (
+            <div className="teaser-video-wrap">
+              <video
+                className="teaser-video"
+                src="./teaser-mignouf.mp4"
+                poster="./teaser-poster.jpg"
+                controls
+                playsInline
+                preload="metadata"
+              />
+            </div>
+          )}
           {panel === "stamps" && (
             <div className="album">
               {badges.map(([Icon, name, n, m, txt], j) => (

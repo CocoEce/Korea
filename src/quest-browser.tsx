@@ -12,6 +12,7 @@ import {
   FilePenLine,
   EyeOff,
   Trash2,
+  Lock,
 } from "lucide-react";
 import { cats, costs, type Data, type Q } from "./model";
 import { GAME } from "./game-config";
@@ -31,6 +32,8 @@ export function QuestBrowser({
   add,
   resume,
   commit,
+  tripStarted = true,
+  onGoStart,
 }: {
   d: Data;
   view: QuestView;
@@ -41,6 +44,8 @@ export function QuestBrowser({
   add: () => void;
   resume: (draft: Data["drafts"][number]) => void;
   commit: MutateData;
+  tripStarted?: boolean;
+  onGoStart?: () => void;
 }) {
   const [panel, P] = useState<"filters" | "drafts" | "hidden" | null>(null);
   const [discard, D] = useState("");
@@ -83,6 +88,19 @@ export function QuestBrowser({
           </button>
         </div>
       </header>
+      {!tripStarted && (
+        <div className="trip-locked-banner" role="status">
+          <span>
+            <Lock /> Quêtes verrouillées avant le départ — tu peux déjà explorer
+            et ajouter des favoris !
+          </span>
+          {onGoStart && (
+            <button type="button" className="soft-button" onClick={onGoStart}>
+              Démarrer le voyage
+            </button>
+          )}
+        </div>
+      )}
       <div className="quest-categories" aria-label="Catégories des quêtes">
         {view.mode === 1 && (
           <button
@@ -207,12 +225,21 @@ export function QuestBrowser({
                 <Bookmark />
               </button>
               <button
-                className="tick"
-                aria-label={"Réaliser " + q.name}
-                title="Réaliser"
-                onClick={() => realize(q)}
+                className={"tick" + (!tripStarted ? " is-locked" : "")}
+                aria-label={
+                  tripStarted
+                    ? "Réaliser " + q.name
+                    : "Quête verrouillée avant le départ : " + q.name
+                }
+                title={
+                  tripStarted
+                    ? "Réaliser"
+                    : "Démarre le voyage sur l’accueil pour réaliser tes quêtes"
+                }
+                disabled={!tripStarted}
+                onClick={() => tripStarted && realize(q)}
               >
-                <Plus />
+                {tripStarted ? <Plus /> : <Lock />}
               </button>
             </article>
           );

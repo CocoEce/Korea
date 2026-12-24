@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useReducedMotion } from "motion/react";
-import { Moon, Sun } from "lucide-react";
+import { Lock, Moon, Sun } from "lucide-react";
 import { avatarAt } from "./avatar-config";
 import { total, threshold, type Data } from "./model";
 import { PROFILE, SCENES, seoulPeriod, type SceneKind } from "./profile-config";
@@ -10,10 +10,12 @@ export function AvatarRoom({
   d,
   level,
   paused = false,
+  locked = false,
 }: {
   d: Data;
   level: number;
   paused?: boolean;
+  locked?: boolean;
 }) {
   const reduced = useReducedMotion();
   const [visible, V] = useState(!document.hidden);
@@ -87,24 +89,45 @@ export function AvatarRoom({
           />
         </div>
       </button>
-      <div className="scene-progress">
-        <div>
-          <strong>
-            Niveau {level}
-            <small> / 30</small>
-          </strong>
-          <b>{score.toLocaleString("fr")} XP</b>
-        </div>
-        <progress
-          aria-label="Progression du niveau"
-          max={Math.max(1, b - a)}
-          value={level === 30 ? Math.max(1, b - a) : score - a}
-        />
-        <small>
-          {level === 30
-            ? "Seuil final atteint"
-            : `${b - score} XP avant le niveau ${level + 1}`}
-        </small>
+      <div className={"scene-progress" + (locked ? " is-locked" : "")}>
+        {locked ? (
+          <>
+            <div>
+              <strong className="xp-locked-title">
+                <Lock /> Progression verrouillée
+              </strong>
+              <b>0 XP</b>
+            </div>
+            <progress
+              aria-label="Progression du niveau verrouillée"
+              max={1}
+              value={0}
+            />
+            <small>
+              Débloque ta barre d’XP et tes quêtes dès le début du voyage
+            </small>
+          </>
+        ) : (
+          <>
+            <div>
+              <strong>
+                Niveau {level}
+                <small> / 30</small>
+              </strong>
+              <b>{score.toLocaleString("fr")} XP</b>
+            </div>
+            <progress
+              aria-label="Progression du niveau"
+              max={Math.max(1, b - a)}
+              value={level === 30 ? Math.max(1, b - a) : score - a}
+            />
+            <small>
+              {level === 30
+                ? "Seuil final atteint"
+                : `${b - score} XP avant le niveau ${level + 1}`}
+            </small>
+          </>
+        )}
       </div>
     </div>
   );
