@@ -732,7 +732,9 @@ function App({ start }: { start: Data }) {
               ? "memories-page"
               : tab === "Édition"
                 ? "experience-page"
-                : undefined
+                : tab === "Carte"
+                  ? "map-page"
+                  : undefined
       }
     >
       <fieldset disabled={busy}>

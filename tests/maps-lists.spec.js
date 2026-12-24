@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import { ZipReader, Uint8ArrayReader, TextWriter } from "@zip.js/zip.js";
 
-test.use({ viewport: { width: 375, height: 812 } });
+test.use({ viewport: { width: 390, height: 844 } });
 
 const origin = "http://127.0.0.1:4175/";
 const nav = (p, name) =>
@@ -20,7 +20,60 @@ async function mockTiles(p) {
   );
 }
 
-test("État initial déconnecté : bouton Connecter Google Maps visible, aucun import manuel imposé", async ({
+const fakeGoogleMapsScript = `
+(() => {
+  class FakeBounds {
+    constructor() { this.pts = []; }
+    extend(pt) { this.pts.push(pt); }
+  }
+  class FakeMap {
+    constructor(el, opts) {
+      this.el = el;
+      this.zoom = opts.zoom || 11;
+      this.listeners = {};
+      window.__lastFakeGoogleMap = this;
+      setTimeout(() => this.emit("idle"), 0);
+    }
+    getZoom() { return this.zoom; }
+    setZoom(z) { this.zoom = z; this.emit("zoom_changed"); }
+    setCenter() {}
+    fitBounds(bounds) {
+      if (bounds && bounds.pts && bounds.pts.length <= 2 && this.zoom < 16) {
+        this.zoom = 17;
+        this.emit("zoom_changed");
+      }
+    }
+    addListener(event, fn) {
+      (this.listeners[event] ||= []).push(fn);
+      return { remove: () => {} };
+    }
+    emit(event) {
+      for (const fn of this.listeners[event] || []) fn();
+    }
+  }
+  class FakeAdvancedMarker {
+    constructor({ map, content }) {
+      this.content = content;
+      if (map && content) map.el.appendChild(content);
+    }
+    set map(v) {
+      if (v === null && this.content) this.content.remove();
+    }
+  }
+  window.google = {
+    maps: {
+      Map: FakeMap,
+      LatLngBounds: FakeBounds,
+      marker: { AdvancedMarkerElement: FakeAdvancedMarker },
+    },
+  };
+  if (typeof window.__gnoufMapsReady === "function") {
+    window.__gnoufMapsReady();
+  }
+})();
+`;
+
+test("État initial déconnecté : mise en page épurée, bouton Connecter Google Maps visible", async ({
   page: p,
 }) => {
   await mockTiles(p);
@@ -52,13 +105,31 @@ test("État initial déconnecté : bouton Connecter Google Maps visible, aucun i
   await expect(p.locator('input[type="file"]')).toHaveCount(0);
 });
 
-test("Synchronisation OAuth simulée : Gnouf + Gnouf à faire, coordonnées, marqueurs, ZIP et expiration", async ({
+test("Google Maps JS : marqueurs vert/orange, clusters au dézoom, fiche flottante, ZIP et expiration", async ({
   page: p,
 }) => {
   await mockTiles(p);
   const now = Date.now();
   let phase = "connected";
   let coordCalls = 0;
+
+  await p.route("**/maps-config.json", (r) =>
+    r.fulfill({
+      status: 200,
+      json: {
+        backendUrl: "",
+        browserKey: "fictitious-browser-only-key",
+        mapId: "DEMO_MAP_ID",
+      },
+    }),
+  );
+  await p.route("https://maps.googleapis.com/maps/api/js**", (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: fakeGoogleMapsScript,
+    }),
+  );
 
   await p.route("**/api/maps/**", async (r) => {
     const pathname = new URL(r.request().url()).pathname;
@@ -133,8 +204,13 @@ test("Synchronisation OAuth simulée : Gnouf + Gnouf à faire, coordonnées, mar
                   },
                   {
                     cid: "1002",
-                    name: "Lieu sans position",
+                    name: "Salon Hanok Bukchon",
                     url: "https://www.google.com/maps?cid=1002",
+                  },
+                  {
+                    cid: "1003",
+                    name: "Plage Haeundae Busan",
+                    url: "https://www.google.com/maps?cid=1003",
                   },
                 ],
               },
@@ -158,14 +234,34 @@ test("Synchronisation OAuth simulée : Gnouf + Gnouf à faire, coordonnées, mar
       coordCalls++;
       const body = r.request().postDataJSON();
       const coordinates = [];
-      const failures = [];
       for (const item of body.places) {
         if (item.url.includes("cid=1001")) {
           coordinates.push({
             id: item.id,
-            placeId: "ChIJBukchon",
+            placeId: "ChIJBukchon1",
             lat: 37.5826,
             lng: 126.983,
+            acquiredAt: now,
+            expiresAt: now + 7 * 86400000,
+            attribution: [],
+          });
+        } else if (item.url.includes("cid=1002")) {
+          // Très proche de Bukchon 1 -> regroupé en cluster au dézoom (zoom 11)
+          coordinates.push({
+            id: item.id,
+            placeId: "ChIJBukchon2",
+            lat: 37.5827,
+            lng: 126.9831,
+            acquiredAt: now,
+            expiresAt: now + 7 * 86400000,
+            attribution: [],
+          });
+        } else if (item.url.includes("cid=1003")) {
+          coordinates.push({
+            id: item.id,
+            placeId: "ChIJBusan",
+            lat: 35.1587,
+            lng: 129.1604,
             acquiredAt: now,
             expiresAt: now + 7 * 86400000,
             attribution: [],
@@ -180,17 +276,14 @@ test("Synchronisation OAuth simulée : Gnouf + Gnouf à faire, coordonnées, mar
             expiresAt: now + 7 * 86400000,
             attribution: [],
           });
-        } else {
-          failures.push({ id: item.id, error: "PLACE_ID_UNRESOLVED" });
         }
       }
-      return r.fulfill({ status: 200, json: { coordinates, failures } });
+      return r.fulfill({ status: 200, json: { coordinates, failures: [] } });
     }
     return r.fulfill({ status: 404, json: { error: "NOT_FOUND" } });
   });
 
   await p.goto(origin);
-  // Simuler la session obtenue après retour OAuth (/pair)
   await p.evaluate(async () => {
     const { db } = await import("/src/store.ts");
     await db
@@ -199,14 +292,15 @@ test("Synchronisation OAuth simulée : Gnouf + Gnouf à faire, coordonnées, mar
   });
 
   await nav(p, "Carte");
-  await expect(p.getByText("Compte Google connecté")).toBeVisible();
+  await expect(p.getByText(/Compte Google connecté/)).toBeVisible();
+  await expect(p.locator('[data-engine="google-maps"]')).toBeVisible();
 
   // Clic sur « Synchroniser mes listes »
   await p
     .getByRole("button", { name: "Synchroniser mes listes", exact: true })
     .click();
 
-  await expect(p.getByRole("tab", { name: /Gnouf 2/ })).toHaveAttribute(
+  await expect(p.getByRole("tab", { name: /Gnouf 3/ })).toHaveAttribute(
     "aria-selected",
     "true",
   );
@@ -214,36 +308,54 @@ test("Synchronisation OAuth simulée : Gnouf + Gnouf à faire, coordonnées, mar
   await expect(p.getByText(/Dernière synchronisation :/)).toBeVisible();
   expect(coordCalls).toBe(1);
 
-  // Marqueur sur Gnouf + attribution Places EEE + fiche épurée (nom + liste + lien Google Maps)
-  await expect(
-    p.getByText(/Coordonnées temporaires Google Places/),
-  ).toBeVisible();
-  await expect(
-    p.locator(".maps-lists-view .leaflet-interactive"),
-  ).toHaveCount(1);
-  await p.locator(".maps-lists-view .leaflet-interactive").first().click();
+  // Au zoom initial (11), les 2 lieux proches de Bukchon forment un cluster "2" et Busan est un pin vert individuel
+  await expect(p.locator(".gnouf-cluster--primary")).toHaveCount(1);
+  await expect(p.locator(".gnouf-cluster--primary")).toHaveText("2");
+  await expect(p.locator(".gnouf-pin--primary")).toHaveCount(1);
+
+  // Clic sur le cluster -> zoom avant et séparation des marqueurs individuels (sans bulle InfoWindow native)
+  await p.locator(".gnouf-cluster--primary").click();
+  await expect(p.locator(".gnouf-pin--primary")).toHaveCount(3);
+
+  // Clic sur « Café Bukchon » -> marqueur mis en avant + fiche flottante en bas de la carte
+  const bukchonPin = p.getByRole("button", { name: "Café Bukchon", exact: true });
+  await bukchonPin.click();
+  await expect(bukchonPin).toHaveClass(/is-selected/);
+
   const card = p.locator(".maps-selected-card");
+  await expect(card).toBeVisible();
   await expect(
     card.getByRole("heading", { name: "Café Bukchon", exact: true }),
   ).toBeVisible();
+  await expect(card.locator(".maps-badge")).toHaveText("Gnouf");
   await expect(
-    card.getByRole("link", { name: "Ouvrir dans Google Maps", exact: true }),
+    card.getByRole("link", { name: "Ouvrir dans Google Maps" }),
   ).toHaveAttribute("href", "https://www.google.com/maps?cid=1001");
 
-  // Bascule vers « Gnouf à faire »
+  // Fermeture discrète de la fiche
+  await card
+    .getByRole("button", { name: "Fermer la fiche du lieu", exact: true })
+    .click();
+  await expect(card).toHaveCount(0);
+
+  // Bascule vers « Gnouf à faire » -> marqueur orange doux (.gnouf-pin--secondary)
   await p.getByRole("tab", { name: /Gnouf à faire 1/ }).click();
-  await expect(
-    p.locator(".maps-lists-view .leaflet-interactive"),
-  ).toHaveCount(1);
-  await p.locator(".maps-lists-view .leaflet-interactive").first().click();
+  await expect(p.locator(".gnouf-pin--secondary")).toHaveCount(1);
+  await p.locator(".gnouf-pin--secondary").click();
   await expect(
     card.getByRole("heading", { name: "Parc Hangang", exact: true }),
   ).toBeVisible();
+  await expect(card.locator(".maps-badge.secondary")).toHaveText("Gnouf à faire");
   await expect(
-    card.getByRole("link", { name: "Ouvrir dans Google Maps", exact: true }),
+    card.getByRole("link", { name: "Ouvrir dans Google Maps" }),
   ).toHaveAttribute("href", "https://www.google.com/maps?cid=2001");
 
-  // Export ZIP : ni le jeton de session ni les coordonnées temporaires Places ne sont exportés
+  // Bouton flottant Recentrer présent
+  await expect(
+    p.getByRole("button", { name: "Recentrer", exact: true }),
+  ).toBeVisible();
+
+  // Export ZIP : ni le jeton ni les coordonnées temporaires Places ne sont exportés
   await p.locator(".gear").click();
   const download = p.waitForEvent("download");
   await p
@@ -259,14 +371,14 @@ test("Synchronisation OAuth simulée : Gnouf + Gnouf à faire, coordonnées, mar
   await reader.close();
   expect(json).not.toContain("mock-device-session-token");
   expect(json).not.toContain("37.5826");
-  expect(JSON.parse(json).maps.places).toHaveLength(3);
+  expect(JSON.parse(json).maps.places).toHaveLength(4);
 
   // Expiration du consentement : les lieux synchronisés restent conservés
   phase = "expired";
   await p.reload();
   await nav(p, "Carte");
   await expect(p.getByRole("alert")).toContainText(/expiré/);
-  expect((await state(p)).maps.places).toHaveLength(3);
+  expect((await state(p)).maps.places).toHaveLength(4);
   expect((await state(p)).geoEvents).toHaveLength(0);
 });
 

@@ -53,10 +53,20 @@ export type ResolveProgress = {
 const MAX_BATCH = 20;
 
 export async function mapsConfig(): Promise<MapsConfiguration> {
+  const envKey = String(
+    (import.meta as any).env?.VITE_GOOGLE_MAPS_BROWSER_KEY ?? "",
+  ).trim();
+  const envMapId = String(
+    (import.meta as any).env?.VITE_GOOGLE_MAPS_MAP_ID ?? "",
+  ).trim();
   try {
     const r = await fetch("./maps-config.json", { cache: "no-store" });
-    if (!r.ok) return MapsConfig.parse({});
-    const c = MapsConfig.parse(await r.json());
+    const raw = r.ok ? await r.json() : {};
+    const c = MapsConfig.parse({
+      ...raw,
+      browserKey: raw?.browserKey?.trim() || envKey,
+      mapId: raw?.mapId?.trim() || envMapId,
+    });
     if (c.backendUrl) {
       const u = new URL(c.backendUrl);
       if (
@@ -71,7 +81,7 @@ export async function mapsConfig(): Promise<MapsConfiguration> {
     }
     return c;
   } catch {
-    return MapsConfig.parse({});
+    return MapsConfig.parse({ browserKey: envKey, mapId: envMapId });
   }
 }
 

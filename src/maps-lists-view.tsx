@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LocateFixed, RefreshCw, ExternalLink, X } from "lucide-react";
 import type { Data } from "./model";
 import type { MutateData } from "./data-mutation";
 import { MAPS_LISTS, type MapsListIdType, type MapsPlace } from "./maps-model";
@@ -22,26 +23,13 @@ import {
   type ResolveProgress,
 } from "./maps-client";
 import { load } from "./store";
-import { GeoCanvas } from "./geo-canvas";
+import { GoogleCanvas } from "./google-canvas";
+import type { MapPoint } from "./maps-clusters";
 import "./maps.css";
 
 function extractPlaceId(place: MapsPlace): string | undefined {
   const alias = place.aliases.find((a) => a.startsWith("place:"));
   return alias ? alias.slice(6) : undefined;
-}
-
-function resolvePosition(
-  place: MapsPlace,
-  cached: Coordinates[],
-  now: number,
-): { lat: number; lng: number } | null {
-  if (place.lat !== null && place.lng !== null) {
-    return { lat: place.lat, lng: place.lng };
-  }
-  const match = cached.find(
-    (c) => c.expiresAt > now && place.aliases.includes("place:" + c.placeId),
-  );
-  return match ? { lat: match.lat, lng: match.lng } : null;
 }
 
 function formatDate(ts?: number | null): string {
@@ -163,11 +151,7 @@ export function MapsListsView({
       setNotice(result.unavailableMessage);
     } else if (result.failures.length) {
       setNotice(
-        `${result.coordinates.length} lieu(x) positionné(s), ${result.failures.length} introuvable(s) dans Google Maps (conservés dans la liste).`,
-      );
-    } else if (result.coordinates.length) {
-      setNotice(
-        `${result.coordinates.length} lieu(x) positionné(s) sur la carte.`,
+        `${result.coordinates.length} lieu(x) positionné(s), ${result.failures.length} introuvable(s) dans Google Maps.`,
       );
     }
   }
@@ -249,7 +233,12 @@ export function MapsListsView({
     };
   }, []);
 
-  // Reprise automatique au retour de l'authentification Google ou pendant un export en cours
+  useEffect(() => {
+    if (active && config) {
+      void refreshConnection(config, false);
+    }
+  }, [active, config]);
+
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible" && config) {
@@ -291,6 +280,8 @@ export function MapsListsView({
 
   const activeMeta =
     MAPS_LISTS.find((l) => l.id === selectedList) ?? MAPS_LISTS[0];
+  const variant: "primary" | "secondary" =
+    selectedList === "maps-gnouf-a-faire" ? "secondary" : "primary";
 
   const listPlaces = useMemo(
     () =>
@@ -311,7 +302,7 @@ export function MapsListsView({
               name: p.name,
               lat: p.lat,
               lng: p.lng,
-              color: activeMeta.color,
+              variant,
               fromPlaces: false,
               attributions: [] as Array<{ name: string; url?: string }>,
             },
@@ -327,16 +318,17 @@ export function MapsListsView({
                 name: p.name,
                 lat: match.lat,
                 lng: match.lng,
-                color: activeMeta.color,
+                variant,
                 fromPlaces: true,
                 attributions: match.attribution ?? [],
               },
             ]
           : [];
       }),
-    [listPlaces, cached, activeMeta.color],
+    [listPlaces, cached, variant],
   );
-  const positioned = positionedWithSource;
+
+  const positioned: MapPoint[] = positionedWithSource;
   const hasPlacesCoords = positionedWithSource.some((p) => p.fromPlaces);
   const placesAttributions = useMemo(() => {
     const seen = new Map<string, { name: string; url?: string }>();
@@ -351,9 +343,13 @@ export function MapsListsView({
   const unpositionedCount = listPlaces.length - positioned.length;
   const totalUnpositioned = useMemo(
     () =>
-      d.maps.places.filter(
-        (p) => p.lists.length > 0 && !resolvePosition(p, cached, now),
-      ).length,
+      d.maps.places.filter((p) => {
+        if (!p.lists.length) return false;
+        if (p.lat !== null && p.lng !== null) return false;
+        return !cached.some(
+          (c) => c.expiresAt > now && p.aliases.includes("place:" + c.placeId),
+        );
+      }).length,
     [d.maps.places, cached],
   );
 
@@ -411,9 +407,7 @@ export function MapsListsView({
       if (session) await disconnectGoogleMaps(config, session.token);
       setConnected(false);
       setRemoteStatus(null);
-      setNotice(
-        "Compte Google déconnecté. Tes lieux déjà synchronisés restent conservés sur cet appareil.",
-      );
+      setNotice("Compte Google déconnecté. Tes lieux synchronisés sont conservés.");
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Déconnexion impossible pour le moment.",
@@ -440,136 +434,39 @@ export function MapsListsView({
   }
 
   return (
-    <section className="maps-lists-view" aria-label="Carte Google Maps">
-      <div className="title">
-        <h1>Carte</h1>
-        {connected && !consentExpired ? (
-          <button
-            className="soft-button"
-            type="button"
-            disabled={isSyncing || !online || cooldownActive}
-            onClick={() => void handleSync()}
-          >
-            {isSyncing ? "Synchronisation…" : "Synchroniser mes listes"}
-          </button>
-        ) : (
-          <button
-            className="soft-button"
-            type="button"
-            disabled={busy || !online}
-            onClick={() => void handleConnect()}
-          >
-            Connecter Google Maps
-          </button>
-        )}
-      </div>
-
-      <section className="maps-account-bar" aria-label="Connexion Google Maps">
-        {!online ? (
-          <p className="maps-hint">
-            Mode hors connexion : tes listes déjà synchronisées restent
-            disponibles.
-          </p>
-        ) : !connected || consentExpired ? (
-          <div className="maps-connect-box">
-            <p>
-              {consentExpired
-                ? "Ton autorisation Google a expiré. Reconnecte ton compte pour actualiser « Gnouf » et « Gnouf à faire »."
-                : "Connecte ton compte Google pour récupérer directement tes listes « Gnouf » et « Gnouf à faire » via les API officielles Google."}
-            </p>
-            {health && !health.oauthConfigured && (
-              <p className="maps-warning" role="status">
-                Configuration OAuth Google requise sur le backend avant la
-                première connexion réelle.
-              </p>
-            )}
-            {health?.requiresSetupCode && (
-              <label className="maps-code-field">
-                Code d’accès
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={setupCode}
-                  onChange={(e) => setSetupCode(e.target.value)}
-                />
-              </label>
-            )}
+    <div className="maps-lists-view" aria-label="Carte Google Maps">
+      <header className="maps-top-bar">
+        <div className="maps-heading">
+          <span>CORÉE · ADRESSES</span>
+          <h1>Carte</h1>
+        </div>
+        <div className="maps-top-actions">
+          {connected && !consentExpired ? (
             <button
+              className="maps-sync-pill"
               type="button"
-              className="cta"
-              disabled={busy || (health?.requiresSetupCode && !setupCode)}
+              disabled={isSyncing || !online || cooldownActive}
+              onClick={() => void handleSync()}
+            >
+              <RefreshCw className={isSyncing ? "is-spinning" : ""} />
+              <span>
+                {isSyncing ? "Synchronisation…" : "Synchroniser mes listes"}
+              </span>
+            </button>
+          ) : (
+            <button
+              className="maps-connect-pill"
+              type="button"
+              disabled={busy || !online}
               onClick={() => void handleConnect()}
             >
               {consentExpired
                 ? "Reconnecter Google Maps"
                 : "Connecter Google Maps"}
             </button>
-          </div>
-        ) : (
-          <div className="maps-connected-box">
-            <div className="maps-connected-row">
-              <strong>Compte Google connecté</strong>
-              <button
-                type="button"
-                className="maps-link-btn"
-                disabled={busy}
-                onClick={() => void handleDisconnect()}
-              >
-                Déconnecter
-              </button>
-            </div>
-            <p className="maps-hint">
-              {d.maps.lastSuccessAt
-                ? `Dernière synchronisation : ${formatDate(d.maps.lastSuccessAt)}`
-                : "Aucune synchronisation effectuée pour le moment."}
-            </p>
-            {remoteStatus?.phase === "working" && (
-              <div className="maps-working-row" role="status">
-                <span>
-                  Export Google en cours (2 à 10 min habituellement)…
-                </span>
-                <button
-                  type="button"
-                  className="soft-button"
-                  disabled={busy}
-                  onClick={() => void refreshConnection(config, false)}
-                >
-                  Vérifier
-                </button>
-              </div>
-            )}
-            {cooldownActive && remoteStatus?.phase !== "working" && (
-              <small className="maps-hint">
-                Prochaine synchronisation autorisée par Google :{" "}
-                {formatDate(remoteStatus?.nextAllowedAt)}
-              </small>
-            )}
-            {remoteStatus?.grantExpiresAt && (
-              <small className="maps-hint">
-                Autorisation Google valide jusqu’au{" "}
-                {formatDate(remoteStatus.grantExpiresAt)}
-              </small>
-            )}
-          </div>
-        )}
-
-        {progress && (
-          <div className="maps-progress" aria-live="polite">
-            <p>
-              Positionnement des lieux : {progress.done} / {progress.total} (
-              {progress.resolved} trouvé{progress.resolved > 1 ? "s" : ""})
-            </p>
-            <progress value={progress.done} max={progress.total} />
-          </div>
-        )}
-
-        {notice && (
-          <p className="maps-notice" role="status">
-            {notice}
-          </p>
-        )}
-        {error && <p role="alert">{error}</p>}
-      </section>
+          )}
+        </div>
+      </header>
 
       <div
         className="maps-list-switcher"
@@ -593,6 +490,7 @@ export function MapsListsView({
                 setSelectedPlaceId("");
               }}
             >
+              <span className="maps-tab-dot" aria-hidden="true" />
               <span>{list.name}</span>
               <span className="maps-list-count">{counts[list.id]}</span>
             </button>
@@ -600,156 +498,252 @@ export function MapsListsView({
         })}
       </div>
 
-      {active && (
-        <div className="maps-stage">
-          <GeoCanvas
-            points={positioned}
-            selectedId={selectedPlaceId}
-            onSelect={setSelectedPlaceId}
-            recenterSignal={recenter}
-          />
-          <div className="maps-toolbar">
-            <span>
-              {positioned.length} point{positioned.length > 1 ? "s" : ""} sur la
-              carte ({activeMeta.name})
-            </span>
-            {positioned.length > 0 && (
+      {(!online ||
+        !connected ||
+        consentExpired ||
+        remoteStatus?.phase === "working" ||
+        progress ||
+        notice ||
+        error) && (
+        <div className="maps-status-banners">
+          {!online && (
+            <p className="maps-inline-banner" role="status">
+              Mode hors connexion · tes listes synchronisées restent disponibles.
+            </p>
+          )}
+          {online && (!connected || consentExpired) && (
+            <div className="maps-onboarding-banner">
+              {health && !health.oauthConfigured && (
+                <p className="maps-warning" role="status">
+                  Configuration OAuth Google requise sur le backend avant la
+                  première connexion réelle.
+                </p>
+              )}
+              {health?.requiresSetupCode && (
+                <label className="maps-code-field">
+                  Code d’accès
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={setupCode}
+                    onChange={(e) => setSetupCode(e.target.value)}
+                  />
+                </label>
+              )}
+            </div>
+          )}
+          {remoteStatus?.phase === "working" && (
+            <div className="maps-working-banner" role="status">
+              <span>Export Google en cours (2 à 10 min)…</span>
               <button
                 type="button"
                 className="soft-button"
-                onClick={() => setRecenter((n) => n + 1)}
+                disabled={busy}
+                onClick={() => void refreshConnection(config, false)}
               >
-                Recentrer
+                Vérifier
               </button>
-            )}
-          </div>
-          {hasPlacesCoords && (
-            <small className="maps-hint">
-              Coordonnées temporaires Google Places (cache 7 j)
-              {placesAttributions.length > 0 && (
-                <>
-                  {" · "}
-                  {placesAttributions.map((a, idx) => (
-                    <span key={a.name}>
-                      {idx > 0 ? ", " : ""}
-                      {a.url ? (
-                        <a
-                          href={a.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {a.name}
-                        </a>
-                      ) : (
-                        a.name
-                      )}
-                    </span>
-                  ))}
-                </>
-              )}
-            </small>
+            </div>
+          )}
+          {progress && (
+            <div className="maps-progress" aria-live="polite">
+              <p>
+                Positionnement : {progress.done} / {progress.total}
+              </p>
+              <progress value={progress.done} max={progress.total} />
+            </div>
+          )}
+          {notice && (
+            <p className="maps-notice" role="status">
+              {notice}
+            </p>
+          )}
+          {error && (
+            <p className="maps-error-banner" role="alert">
+              {error}
+            </p>
           )}
         </div>
       )}
 
-      {selectedPlace && (
-        <article
-          className="maps-selected-card"
-          aria-label="Lieu sélectionné sur la carte"
-        >
-          <div className="maps-selected-head">
-            <h2>{selectedPlace.name}</h2>
+      {active && (
+        <div className="maps-hero-frame">
+          <GoogleCanvas
+            points={positioned}
+            selectedId={selectedPlaceId}
+            onSelect={setSelectedPlaceId}
+            config={config}
+            recenterSignal={recenter}
+          />
+
+          {positioned.length > 0 && (
             <button
               type="button"
-              className="maps-close-btn"
-              aria-label="Fermer la fiche du lieu"
-              onClick={() => setSelectedPlaceId("")}
+              className="maps-recenter-fab"
+              aria-label="Recentrer"
+              title="Recentrer sur les lieux"
+              onClick={() => setRecenter((n) => n + 1)}
             >
-              ✕
+              <LocateFixed />
             </button>
-          </div>
-          <div className="maps-badges">
-            {selectedPlace.lists.map((id) => {
-              const meta = MAPS_LISTS.find((l) => l.id === id);
-              if (!meta) return null;
-              return (
-                <span
-                  key={id}
-                  className={
-                    "maps-badge" +
-                    (id === "maps-gnouf-a-faire" ? " secondary" : "")
-                  }
-                >
-                  {meta.name}
-                </span>
-              );
-            })}
-          </div>
-          <a
-            className="maps-open-link"
-            href={selectedPlace.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Ouvrir dans Google Maps
-          </a>
-        </article>
-      )}
+          )}
 
-      {!listPlaces.length ? (
-        <div className="maps-empty">
-          <p>
-            Aucun lieu synchronisé dans <strong>{activeMeta.name}</strong> pour
-            le moment.
-          </p>
-        </div>
-      ) : (
-        <>
-          {unpositionedCount > 0 && (
-            <div className="maps-unpositioned-bar" role="status">
-              <p className="maps-unpositioned-note">
-                {unpositionedCount} lieu{unpositionedCount > 1 ? "x" : ""} de «{" "}
-                {activeMeta.name} » sans coordonnées GPS sur la carte.
+          {!listPlaces.length && !selectedPlace && (
+            <div className="maps-empty-overlay">
+              <p>
+                Aucun lieu dans <strong>{activeMeta.name}</strong>
               </p>
-              {connected && online && totalUnpositioned > 0 && (
+              {!connected && online && (
                 <button
                   type="button"
-                  className="soft-button"
+                  className="maps-connect-pill"
                   disabled={busy}
-                  onClick={() => void handleRetryCoordinates()}
+                  onClick={() => void handleConnect()}
                 >
-                  Positionner
+                  Connecter Google Maps
                 </button>
               )}
             </div>
           )}
-          <details className="extra-details" open={positioned.length === 0}>
-            <summary>
-              Lieux de « {activeMeta.name} » ({listPlaces.length})
-            </summary>
-            <div className="maps-simple-list">
-              {listPlaces.map((place) => (
-                <div className="maps-simple-row" key={place.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPlaceId(place.id)}
-                  >
-                    {place.name}
-                  </button>
-                  <a
-                    href={place.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Ouvrir ${place.name} dans Google Maps`}
-                  >
-                    Google Maps
-                  </a>
+
+          {selectedPlace && (
+            <article
+              className="maps-selected-card"
+              aria-label="Lieu sélectionné sur la carte"
+            >
+              <div className="maps-selected-head">
+                <div className="maps-selected-meta">
+                  <div className="maps-badges">
+                    {selectedPlace.lists.map((id) => {
+                      const meta = MAPS_LISTS.find((l) => l.id === id);
+                      if (!meta) return null;
+                      return (
+                        <span
+                          key={id}
+                          className={
+                            "maps-badge" +
+                            (id === "maps-gnouf-a-faire" ? " secondary" : "")
+                          }
+                        >
+                          {meta.name}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <h2>{selectedPlace.name}</h2>
                 </div>
-              ))}
-            </div>
-          </details>
-        </>
+                <button
+                  type="button"
+                  className="maps-close-btn"
+                  aria-label="Fermer la fiche du lieu"
+                  onClick={() => setSelectedPlaceId("")}
+                >
+                  <X />
+                </button>
+              </div>
+              <a
+                className={
+                  "maps-open-link" +
+                  (selectedList === "maps-gnouf-a-faire" ? " secondary" : "")
+                }
+                href={selectedPlace.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>Ouvrir dans Google Maps</span>
+                <ExternalLink />
+              </a>
+            </article>
+          )}
+        </div>
       )}
-    </section>
+
+      <footer className="maps-meta-footer">
+        {connected && !consentExpired && (
+          <div className="maps-account-strip">
+            <span className="maps-connected-dot" aria-hidden="true" />
+            <span>
+              Compte Google connecté
+              {d.maps.lastSuccessAt
+                ? ` · Dernière synchronisation : ${formatDate(d.maps.lastSuccessAt)}`
+                : ""}
+            </span>
+            <button
+              type="button"
+              className="maps-link-btn"
+              disabled={busy}
+              onClick={() => void handleDisconnect()}
+            >
+              Déconnecter
+            </button>
+          </div>
+        )}
+
+        {unpositionedCount > 0 && (
+          <div className="maps-unpositioned-bar" role="status">
+            <span className="maps-unpositioned-note">
+              {unpositionedCount} lieu{unpositionedCount > 1 ? "x" : ""} sans
+              coordonnées sur la carte
+            </span>
+            {connected && online && totalUnpositioned > 0 && (
+              <button
+                type="button"
+                className="soft-button"
+                disabled={busy}
+                onClick={() => void handleRetryCoordinates()}
+              >
+                Positionner
+              </button>
+            )}
+          </div>
+        )}
+
+        {hasPlacesCoords && (
+          <small className="maps-places-attribution">
+            Coordonnées temporaires Google Places (cache 7 j)
+            {placesAttributions.map((a) => (
+              <span key={a.name}>
+                {" · "}
+                {a.url ? (
+                  <a href={a.url} target="_blank" rel="noopener noreferrer">
+                    {a.name}
+                  </a>
+                ) : (
+                  a.name
+                )}
+              </span>
+            ))}
+          </small>
+        )}
+      </footer>
+
+      {listPlaces.length > 0 && unpositionedCount > 0 && (
+        <details className="extra-details" open={positioned.length === 0}>
+          <summary>
+            Voir les lieux de « {activeMeta.name} » ({listPlaces.length})
+          </summary>
+          <div className="maps-simple-list">
+            {listPlaces.map((place) => (
+              <div className="maps-simple-row" key={place.id}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPlaceId(place.id)}
+                >
+                  {place.name}
+                </button>
+                <a
+                  href={place.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Ouvrir ${place.name} dans Google Maps`}
+                >
+                  Google Maps
+                </a>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
   );
 }

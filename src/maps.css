@@ -1,144 +1,482 @@
-.maps-account-bar {
-  background: #fff;
-  border: 1px solid #dde6df;
-  border-radius: 18px;
-  padding: 12px 14px;
-  margin: 8px 0 12px;
-  display: grid;
-  gap: 8px;
+/* Mise en page plein écran iPhone de l'onglet Carte */
+.map-page {
+  padding-top: max(10px, env(safe-area-inset-top));
+  padding-inline: 12px;
 }
 
-.maps-connect-box,
-.maps-connected-box {
-  display: grid;
-  gap: 8px;
-}
-
-.maps-connect-box p,
-.maps-connected-box p {
+.map-page .global-search-trigger {
+  position: absolute;
+  right: 12px;
+  top: max(10px, env(safe-area-inset-top));
   margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
+  height: 44px;
+  z-index: 5;
 }
 
-.maps-connected-row,
-.maps-working-row {
+.maps-lists-view {
+  display: grid;
+  gap: 8px;
+}
+
+.maps-top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 14px;
+  min-height: 48px;
+  padding: 2px 44px 2px 4px;
 }
 
-.maps-link-btn {
-  border: 0;
-  background: transparent;
-  color: #8f3a2e;
-  font-size: 13px;
-  font-weight: 600;
-  min-height: 36px;
-  padding: 4px 8px;
+.maps-heading > span {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  color: #718274;
 }
 
-.maps-warning {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: #fdf3e7;
-  color: #7c4213;
-  font-size: 13px;
-}
-
-.maps-notice {
+.maps-heading h1 {
   margin: 0;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: #edf4ef;
-  color: #134a48;
-  font-size: 13px;
-}
-
-.maps-code-field {
-  display: grid;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.maps-list-switcher {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 8px 0 12px;
-}
-
-.maps-list-switcher button {
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  border: 1.5px solid #d5e0d8;
-  background: #edf2eb;
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
   color: #143b3c;
-  font-weight: 600;
-  font-size: 14px;
+}
+
+.maps-top-actions {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 6px;
 }
 
-.maps-list-switcher button.on {
-  border-color: #134a48;
+.maps-sync-pill,
+.maps-connect-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 0;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: transform 150ms ease, opacity 150ms ease;
+}
+
+.maps-sync-pill {
+  background: #eaf1ec;
+  color: #134a48;
+}
+
+.maps-sync-pill:disabled {
+  opacity: 0.55;
+}
+
+.maps-sync-pill svg {
+  width: 14px;
+  height: 14px;
+}
+
+.maps-connect-pill {
   background: #134a48;
   color: #fff;
+  box-shadow: 0 3px 10px rgba(19, 74, 72, 0.18);
+}
+
+@keyframes gnoufSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.maps-sync-pill svg.is-spinning {
+  animation: gnoufSpin 1s linear infinite;
+}
+
+/* Sélecteur segmenté Gnouf / Gnouf à faire */
+.maps-list-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: #e9efe9;
+}
+
+.maps-list-switcher button {
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  color: #3f5b53;
+  font-weight: 650;
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.maps-tab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #134a48;
+  flex-shrink: 0;
+}
+
+.maps-list-switcher button.secondary .maps-tab-dot {
+  background: #d97a3a;
+}
+
+.maps-list-switcher button.on {
+  background: #134a48 !important;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(19, 74, 72, 0.22);
+}
+
+.maps-list-switcher button.on .maps-tab-dot {
+  background: #f2be69;
 }
 
 .maps-list-switcher button.secondary.on {
-  border-color: #c26d2d;
-  background: #c26d2d !important;
+  background: #d97a3a !important;
   color: #fff;
+  box-shadow: 0 2px 8px rgba(217, 122, 58, 0.26);
+}
+
+.maps-list-switcher button.secondary.on .maps-tab-dot {
+  background: #fff4e8;
 }
 
 .maps-list-count {
-  font-size: 12px;
-  opacity: 0.85;
-  padding: 2px 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 7px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.22);
 }
 
 .maps-list-switcher button:not(.on) .maps-list-count {
-  background: rgba(20, 59, 60, 0.09);
+  background: rgba(20, 59, 60, 0.08);
+  color: #3f5b53;
 }
 
-.maps-stage {
-  position: relative;
+/* Bandeaux d'état compacts */
+.maps-status-banners {
+  display: grid;
+  gap: 6px;
 }
 
-.maps-toolbar {
+.maps-inline-banner,
+.maps-notice,
+.maps-warning,
+.maps-error-banner,
+.maps-working-banner {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 13px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.maps-inline-banner,
+.maps-notice {
+  background: #edf4ef;
+  color: #134a48;
+}
+
+.maps-warning {
+  background: #fdf3e7;
+  color: #7c4213;
+}
+
+.maps-error-banner {
+  background: #fbeaea;
+  color: #8b2b2b;
+}
+
+.maps-working-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 4px 0 10px;
-  font-size: 13px;
-  color: #4f6a60;
+  background: #edf4ef;
+  color: #134a48;
 }
 
-.maps-toolbar .soft-button {
-  min-height: 36px;
-  padding: 6px 12px;
+.maps-progress {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 13px;
+  background: #edf4ef;
+}
+
+.maps-progress p {
+  margin: 0;
+  font-size: 12px;
+  color: #134a48;
+}
+
+/* Scène principale de la carte */
+.maps-hero-frame {
+  position: relative;
+  height: clamp(
+    410px,
+    calc(100svh - 208px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),
+    680px
+  );
+  border-radius: var(--scene-radius, 26px);
+  overflow: hidden;
+  isolation: isolate;
+  background: #e5ece6;
+  border: 1px solid #dbe4dc;
+  box-shadow: 0 8px 24px rgba(20, 59, 60, 0.08);
+}
+
+.maps-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.maps-canvas .leaflet-control-attribution {
+  font-size: 9px;
+  background: rgba(253, 252, 248, 0.72);
+  backdrop-filter: blur(4px);
+  border-radius: 8px 0 0 0;
+  padding: 2px 6px;
+}
+
+.maps-canvas .leaflet-overlay-pane svg,
+.maps-canvas .leaflet-marker-pane svg {
+  width: auto;
+  height: auto;
+  max-width: none;
+}
+
+/* Pastille discrète d'état du moteur cartographique */
+.maps-engine-pill {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 60px;
+  z-index: 20;
+  display: inline-block;
+  width: fit-content;
+  max-width: calc(100% - 72px);
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(253, 252, 248, 0.88);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(20, 59, 60, 0.08);
+  color: #466057;
+  font-size: 11px;
+  font-weight: 550;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  pointer-events: none;
+}
+
+/* Bouton flottant Recentrer */
+.maps-recenter-fab {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 25;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(20, 59, 60, 0.09);
+  background: rgba(253, 252, 248, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #134a48;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(19, 74, 72, 0.16);
+}
+
+.maps-recenter-fab svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* État vide léger au centre de la carte */
+.maps-empty-overlay {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: calc(100% - 28px);
+  max-width: 320px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: rgba(253, 252, 248, 0.94);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(20, 59, 60, 0.08);
+  box-shadow: 0 8px 22px rgba(19, 74, 72, 0.12);
+  text-align: center;
+  display: grid;
+  gap: 8px;
+}
+
+.maps-empty-overlay p {
+  margin: 0;
   font-size: 13px;
+  color: #38544b;
+}
+
+/* Marqueurs modernes Gnouf (vert forêt) & Gnouf à faire (orange doux) */
+.gnouf-leaflet-marker-host {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.gnouf-pin {
+  width: 44px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: 50% 92%;
+}
+
+.gnouf-pin-body {
+  width: 34px;
+  height: 34px;
+  border-radius: 50% 50% 50% 4px;
+  transform: rotate(-45deg);
+  border: 2.5px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(19, 74, 72, 0.32);
+  transition: box-shadow 220ms ease, background-color 180ms ease;
+}
+
+.gnouf-pin--primary .gnouf-pin-body {
+  background: #134a48;
+  color: #f6d58e;
+}
+
+.gnouf-pin--secondary .gnouf-pin-body {
+  background: #d97a3a;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(176, 86, 26, 0.32);
+}
+
+.gnouf-pin-icon {
+  transform: rotate(45deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gnouf-pin-icon svg {
+  width: 17px !important;
+  height: 17px !important;
+}
+
+.gnouf-pin.is-selected {
+  transform: translateY(-5px) scale(1.18);
+  z-index: 40;
+}
+
+.gnouf-pin--primary.is-selected .gnouf-pin-body {
+  box-shadow:
+    0 0 0 5px rgba(242, 190, 105, 0.58),
+    0 10px 20px rgba(19, 74, 72, 0.42);
+}
+
+.gnouf-pin--secondary.is-selected .gnouf-pin-body {
+  box-shadow:
+    0 0 0 5px rgba(217, 122, 58, 0.36),
+    0 10px 20px rgba(158, 74, 20, 0.42);
+}
+
+/* Regroupements (clusters) au dézoom */
+.gnouf-cluster {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 750;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gnouf-cluster--primary {
+  background: #134a48;
+  color: #fff;
+  box-shadow:
+    0 0 0 4px rgba(19, 74, 72, 0.2),
+    0 5px 14px rgba(19, 74, 72, 0.32);
+}
+
+.gnouf-cluster--secondary {
+  background: #d97a3a;
+  color: #fff;
+  box-shadow:
+    0 0 0 4px rgba(217, 122, 58, 0.22),
+    0 5px 14px rgba(158, 74, 20, 0.3);
+}
+
+.gnouf-cluster.is-selected {
+  transform: scale(1.12);
+}
+
+/* Fiche flottante élégante en bas de la carte */
+@keyframes gnoufPlaceCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .maps-selected-card {
-  background: #fff;
-  border: 1px solid #dde6df;
-  border-radius: 18px;
-  padding: 14px 16px;
-  margin: 12px 0;
-  box-shadow: 0 4px 16px rgba(19, 74, 72, 0.08);
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 30;
+  margin: 0;
+  padding: 13px 14px;
+  border-radius: 20px;
+  background: rgba(253, 252, 248, 0.96);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 10px 28px rgba(19, 74, 72, 0.2);
   display: grid;
   gap: 10px;
+  animation: gnoufPlaceCardIn 190ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .maps-selected-head {
@@ -148,117 +486,150 @@
   gap: 10px;
 }
 
+.maps-selected-meta {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
 .maps-selected-head h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 17px;
+  font-weight: 750;
   line-height: 1.25;
   color: #143b3c;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .maps-close-btn {
-  min-width: 36px;
-  min-height: 36px;
-  border-radius: 999px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
   border: 0;
-  background: #edf2eb;
-  color: #143b3c;
-  font-size: 16px;
+  background: #eaf0eb;
+  color: #2f4f48;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+}
+
+.maps-close-btn svg {
+  width: 16px;
+  height: 16px;
 }
 
 .maps-badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 
 .maps-badge {
-  display: inline-block;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 3px 10px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
   border-radius: 999px;
-  background: #e6f0ec;
+  background: #e3efe9;
   color: #134a48;
 }
 
 .maps-badge.secondary {
-  background: #faeadd;
-  color: #9e5018;
+  background: #fbe9dc;
+  color: #a45219;
 }
 
 .maps-open-link {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  padding: 10px 16px;
-  border-radius: 14px;
+  gap: 7px;
+  min-height: 42px;
+  padding: 9px 14px;
+  border-radius: 13px;
   background: #134a48;
   color: #fff;
   text-decoration: none;
-  font-weight: 600;
-  font-size: 14px;
+  font-weight: 650;
+  font-size: 13.5px;
 }
 
-.maps-empty {
-  background: #fff;
-  border: 1px dashed #c8d6cc;
-  border-radius: 18px;
-  padding: 16px;
-  margin: 12px 0;
+.maps-open-link.secondary {
+  background: #d97a3a;
+}
+
+.maps-open-link svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Pied de carte minimaliste */
+.maps-meta-footer {
   display: grid;
-  gap: 10px;
-  color: #35544a;
+  gap: 4px;
+  padding: 0 4px;
 }
 
-.maps-empty p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.45;
+.maps-account-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #5b7267;
+}
+
+.maps-connected-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #198768;
+  flex-shrink: 0;
+}
+
+.maps-link-btn {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: #8f3a2e;
+  font-size: 11.5px;
+  font-weight: 650;
+  padding: 4px 6px;
+  min-height: 28px;
 }
 
 .maps-unpositioned-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin: 8px 0;
-}
-
-.maps-unpositioned-bar .soft-button {
-  flex-shrink: 0;
-  min-height: 36px;
-  padding: 6px 12px;
-  font-size: 13px;
+  gap: 8px;
 }
 
 .maps-unpositioned-note {
-  font-size: 13px;
+  font-size: 12px;
   color: #5b7267;
-  margin: 0;
 }
 
-.maps-progress,
-.maps-summary {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 14px;
-  background: #edf4ef;
-  border: 1px solid #cce0d2;
+.maps-unpositioned-bar .soft-button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
 }
 
-.maps-progress progress {
-  width: 100%;
-  height: 10px;
-  accent-color: #134a48;
+.maps-places-attribution {
+  font-size: 10.5px;
+  color: #74887d;
 }
 
 .maps-simple-list {
   display: grid;
-  gap: 8px;
-  margin: 10px 0 16px;
+  gap: 6px;
+  margin-top: 8px;
 }
 
 .maps-simple-row {
@@ -268,122 +639,43 @@
   gap: 10px;
   background: #fff;
   border: 1px solid #e4ebe6;
-  border-radius: 14px;
-  padding: 10px 12px;
+  border-radius: 13px;
+  padding: 8px 11px;
 }
 
 .maps-simple-row button {
   flex: 1;
-  min-height: 40px;
+  min-height: 36px;
   border: 0;
   background: transparent;
   text-align: left;
   color: #143b3c;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13.5px;
   padding: 0;
 }
 
 .maps-simple-row a {
   flex-shrink: 0;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 32px;
+  padding: 5px 10px;
   border-radius: 10px;
   background: #edf2eb;
   color: #134a48;
   text-decoration: none;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 650;
   display: inline-flex;
   align-items: center;
 }
 
-.maps-sheet {
+.maps-code-field {
   display: grid;
-  gap: 12px;
-}
-
-.maps-sheet p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.45;
-}
-
-.maps-hint {
-  color: #5b7267;
-  font-size: 13px;
-}
-
-.maps-file-picker {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 14px;
-  background: #edf2eb;
+  gap: 4px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: #143b3c;
-}
-
-.maps-preview {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 14px;
-  background: #f5f8f5;
-  border: 1px solid #d5e2d8;
-}
-
-.maps-preview-counts {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 14px;
-}
-
-.maps-sheet-actions {
-  display: grid;
-  gap: 8px;
-}
-
-.maps-remote-box {
-  border-top: 1px solid #e3ebe5;
-  padding-top: 12px;
-  display: grid;
-  gap: 8px;
-}
-
-.maps-remote-box h3 {
-  margin: 0;
-  font-size: 15px;
-}
-
-.gnouf-map-pin {
-  min-width: 36px;
-  min-height: 36px;
-  border: 2px solid #fff;
-  background: #134a48;
-  color: #f2be69;
-  border-radius: 50%;
-  font-weight: 700;
-  box-shadow: 0 2px 6px #0003;
-}
-
-.gnouf-cluster-list {
-  display: grid;
-  gap: 5px;
-  max-height: 220px;
-  overflow: auto;
-}
-
-.gnouf-cluster-list button {
-  min-height: 44px;
-  padding: 8px;
-  border: 0;
-  border-radius: 8px;
-  background: #edf2eb;
-  color: #134a48;
-  text-align: left;
 }
 
 .legacy-manual-section {
-  margin-top: 20px;
+  margin-top: 10px;
 }

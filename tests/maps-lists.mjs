@@ -7,6 +7,22 @@ import {
   mapsURL,
   snapshotFingerprint,
 } from "../src/maps-sync.ts";
+import { clusterPoints } from "../src/maps-clusters.ts";
+
+test("Regroupement (clusters) au dézoom et séparation au zoom élevé", () => {
+  const pts = [
+    { id: "1", name: "Bukchon A", lat: 37.5826, lng: 126.983, variant: "primary" },
+    { id: "2", name: "Bukchon B", lat: 37.5828, lng: 126.9832, variant: "primary" },
+    { id: "3", name: "Busan", lat: 35.1796, lng: 129.0756, variant: "primary" },
+  ];
+  const lowZoom = clusterPoints(pts, 10);
+  assert.equal(lowZoom.length, 2);
+  assert.equal(lowZoom.flat().length, 3);
+  assert.ok(lowZoom.some((g) => g.length === 2));
+
+  const highZoom = clusterPoints(pts, 17);
+  assert.equal(highZoom.length, 3);
+});
 
 test("Reconnaissance des noms de fichiers Gnouf et Gnouf à faire (accents, casse, chemins ZIP)", () => {
   assert.deepEqual(matchMapsListName("Gnouf.csv"), {
