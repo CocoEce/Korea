@@ -4,5 +4,6 @@ test-results/
 playwright-report/
 *.zip
 .env*
+.local-maps-state/
 
 simulation-output/
